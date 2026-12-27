@@ -115,6 +115,21 @@ test.describe('paragraphs and headings', () => {
         await expect(page.locator(editor.softLineBreak)).toHaveCount(0);
     });
 
+    test('a soft break over selected text leaves the following text intact when typing', async ({ page }) => {
+        await page.evaluate(() => {
+            window.muya!.setContent('春江花月夜');
+            window.muya!.focus();
+        });
+        await page.keyboard.press('ArrowRight');
+        await page.keyboard.press('Shift+ArrowRight');
+        await page.keyboard.press('Shift+ArrowRight');
+        expect(await page.evaluate(() => getSelection()?.toString())).toBe('江花');
+
+        await page.keyboard.press('Shift+Enter');
+        await page.keyboard.insertText('你好');
+        expect(await getMarkdown(page)).toBe('春\n你好月夜\n');
+    });
+
     // #5296: a paragraph cannot keep an empty line, so the second press ends it.
     test('a second Shift+Enter breaks the paragraph', async ({ page }) => {
         await page.evaluate(() => window.muya!.setContent(''));
