@@ -29,6 +29,7 @@ flowchart TB
 
 ## 阅读入口
 
+- [协作约定](AGENTS.md)说明英文 PR 与 Issue、跨平台依赖边界、测试取舍和本地缓存位置。
 - [代码架构](docs/ARCHITECTURE.md)说明公共层、客户端、构建产物、通信和生命周期。
 - [上游维护](docs/UPSTREAM.md)记录首次取材位置、独立构建边界和后续同步方式。
 
