@@ -2,7 +2,7 @@
 
 This file provides guidance to AI agents when working inside `packages/muya`.
 
-> **Location.** `packages/muya` contains the TypeScript editor engine `@muyajs/core` (upstream: <https://github.com/marktext/muya>). The desktop renderer consumes it as a workspace dependency. `packages/muya` keeps its own toolchain (ESLint/antfu, stylelint, madge, vitest), and the marktext-root ESLint ignores `packages/muya/**` — treat it as a self-contained package with its own conventions.
+> **Mobile workspace.** Follow the [repository guidelines](../../AGENTS.md). The sole upstream for `@muyajs/core` is [MarkText's desktop package](https://github.com/marktext/marktext/tree/develop/packages/muya). You may change or replace core source and behavior for the shared mobile engine. Record each upstream problem found during fixes in a separate English Markdown file under [docs/upsream_issue/](../../docs/upsream_issue/). Check for an existing report first.
 
 ## Layout inside `packages/muya`
 
@@ -10,11 +10,11 @@ This file provides guidance to AI agents when working inside `packages/muya`.
 - `test/spec/` — CommonMark / GFM conformance suites (run via `test:spec`, separate vitest config).
 - `examples/` — `muya-examples`, a Vite vanilla-TS demo that consumes `@muyajs/core` via `workspace:*`. Listed as its own workspace in the repo-root `pnpm-workspace.yaml`.
 - `e2e/` — `muya-e2e`, Playwright real-browser E2E suite. Self-contained host page under `e2e/host/`. See `e2e/README.md`.
-- `eslint.config.mjs`, `.stylelintrc`, `.madgerc` — package-local tooling. The marktext-root ESLint explicitly ignores `packages/muya/**`, so muya self-lints with its own antfu-based config.
+- `eslint.config.mjs`, `.stylelintrc`, `.madgerc` — package-local tooling. Muya uses its own antfu-based ESLint config.
 
 ## Commands
 
-Run from the marktext repo root.
+Run from the muyu-mobile repo root.
 
 - `pnpm -C packages/muya/examples dev:demo` — start the examples Vite dev server.
 - `pnpm -C packages/muya build` — `tsc && vite build`, emits `lib/{es,umd,cjs}` and `lib/types`.
@@ -113,7 +113,7 @@ the dedicated `muya.setFocusMode(boolean)` API.
 - **Madge** circular-dep check (`pnpm -C packages/muya check-circular`) runs in CI — adding a circular import will fail the build.
 - Test files (`*.test.ts`, `*.spec.ts`) and `vite.config.ts` are excluded from the strict TS lint rules above.
 
-MarkText uses its root Husky pre-commit hook with lint-staged and has no commitlint configuration. `@muyajs/core` is not published from this repo. Commit style follows MarkText's root contributing guide.
+Keep shared fixes in separate commits from platform-specific changes.
 
 ## Build pipeline notes
 
