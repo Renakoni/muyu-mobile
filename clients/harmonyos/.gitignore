@@ -1,0 +1,11 @@
+/.idea/
+/.local/
+/.hvigor/
+/build/
+/entry/build/
+/entry/.hvigor/
+oh_modules/
+local.properties
+/signing/
+/entry/src/main/resources/rawfile/editor/
+/entry/src/main/resources/rawfile/roundtrip.md
