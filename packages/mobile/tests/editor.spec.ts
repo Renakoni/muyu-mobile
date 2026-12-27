@@ -156,3 +156,48 @@ test('composition blocks handoff until the committed text is available', async (
   expect(saved).toMatchObject({ markdown: ime ? '输入好\n' : '输入\n', pendingComposition: false })
   expect(await host.evaluate(h => h.firstSettledChange())).toMatchObject({ revision: saved!.revision })
 })
+
+test('cross-block IME replacement protects the range from early handoff', async ({ page, browserName }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  const original = '甲乙丙\n\n丁戊己\n'
+  await host.evaluate((h, markdown) => {
+    h.request('open', { markdown })
+    h.request('command', { command: 'focus' })
+  }, original)
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('Shift+ArrowDown')
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe('乙丙\n\n丁')
+
+  const editor = page.getByRole('textbox')
+  const ime = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined
+  if (ime) {
+    await ime.send('Input.imeSetComposition', { text: 'hao', selectionStart: 3, selectionEnd: 3 })
+  } else {
+    // WebKit collapses the range before compositionstart even if this event is cancelled.
+    const prevented = await editor.evaluate(el => !el.dispatchEvent(new InputEvent('beforeinput', {
+      inputType: 'deleteByComposition', bubbles: true, cancelable: true, isComposing: true,
+    })))
+    expect(prevented).toBe(true)
+    await page.evaluate(() => getSelection()!.collapseToEnd())
+  }
+  const pending = await host.evaluate(h => h.request('snapshot'))
+  expect(pending).toMatchObject({ pendingComposition: true })
+  expect(await host.evaluate(h => h.firstSettledChange())).toBeUndefined()
+  expect(await host.evaluate((h, revision) => h.request('close', { revision }), pending!.revision))
+    .toMatchObject({ code: 'COMPOSITION_PENDING' })
+  if (!ime) await editor.dispatchEvent('compositionstart')
+  await page.clock.setFixedTime(new Date(Date.now() + 5_000))
+  if (ime) {
+    await ime.send('Input.insertText', { text: '好' })
+  } else {
+    await page.keyboard.insertText('好')
+    await editor.dispatchEvent('compositionend', { data: '好' })
+  }
+  const saved = await host.evaluate(h => h.request('snapshot'))
+  expect(saved).toMatchObject({ pendingComposition: false, markdown: '甲好戊己\n' })
+  expect(await host.evaluate(h => h.firstSettledChange())).toMatchObject({ revision: saved!.revision })
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: original })
+  expect(await page.evaluate(() => getSelection()!.toString())).toBe('乙丙\n\n丁')
+})
