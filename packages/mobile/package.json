@@ -1,0 +1,20 @@
+{
+  "name": "muyu-mobile-editor",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "build": "vite build && node manifest.mjs",
+    "typecheck": "pnpm -C ../muya build:types && tsc --noEmit",
+    "test": "playwright test"
+  },
+  "dependencies": {
+    "@muyajs/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^26.6.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5"
+  }
+}

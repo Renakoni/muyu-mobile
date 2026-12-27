@@ -1,0 +1,14 @@
+body {
+  margin: 0;
+  background: #fff;
+}
+
+#editor .mu-editor {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+#editor .mu-container {
+  padding: 1rem clamp(16px, 5vw, 48px) 30vh;
+  overflow-wrap: anywhere;
+}

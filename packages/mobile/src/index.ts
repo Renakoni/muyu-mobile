@@ -1,0 +1,87 @@
+import { openEditor } from './session'
+
+export { openEditor }
+export type { EditorState, Snapshot } from './session'
+
+export interface HostPort {
+  send(message: string): void
+  listen(receive: (message: string) => void): () => void
+}
+
+const mounted = new WeakSet<HTMLElement>()
+
+export function mount(root: HTMLElement, port: HostPort): () => void {
+  if (mounted.has(root)) throw new Error('Editor already mounted')
+  const protocol = 1
+  const instanceId = crypto.getRandomValues(new Uint32Array(4)).join('-')
+  let editor: ReturnType<typeof openEditor> | undefined
+  let lastRequestId = 0
+  let disposed = false
+
+  function send(type: string, fields: object = {}) {
+    port.send(JSON.stringify({ protocol, instanceId, type, ...fields }))
+  }
+
+  function receive(raw: string) {
+    if (disposed) return
+    let message: unknown
+    try {
+      message = JSON.parse(raw)
+    } catch {
+      return send('error', { code: 'INVALID_JSON' })
+    }
+    if (!message || typeof message !== 'object' || !('instanceId' in message)
+      || message.instanceId !== instanceId) return
+    const { requestId, type, protocol: version, markdown, command, revision } = message as Record<string, unknown>
+    if (typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || requestId <= lastRequestId) {
+      return send('error', { code: 'INVALID_REQUEST_ID' })
+    }
+    lastRequestId = requestId
+    const fail = (code: string) => send('error', { requestId, code })
+    if (version !== protocol) return fail('UNSUPPORTED_PROTOCOL')
+
+    try {
+      if (type === 'open') {
+        if (editor) return fail('ALREADY_OPEN')
+        if (typeof markdown !== 'string') return fail('INVALID_MARKDOWN')
+        editor = openEditor(root, markdown, state => send('changed', state))
+      } else if (!editor) {
+        return fail('NOT_OPEN')
+      } else if (type === 'snapshot') {
+        return send('result', { requestId, ...editor.snapshot() })
+      } else if (type === 'command') {
+        if (command !== 'focus' && command !== 'undo' && command !== 'redo') return fail('UNSUPPORTED_COMMAND')
+        if (editor.state().pendingComposition) return fail('COMPOSITION_PENDING')
+        editor.command(command)
+      } else if (type === 'close') {
+        const current = editor.snapshot()
+        if (current.pendingComposition) return fail('COMPOSITION_PENDING')
+        if (revision !== current.revision) return fail('STALE_REVISION')
+        unmount()
+      } else {
+        return fail('UNSUPPORTED_REQUEST')
+      }
+      send('result', { requestId })
+    } catch {
+      fail('EDITOR_ERROR')
+    }
+  }
+
+  const stop = port.listen(receive)
+  function unmount() {
+    if (disposed) return
+    disposed = true
+    stop()
+    editor?.destroy()
+    mounted.delete(root)
+  }
+
+  mounted.add(root)
+  try {
+    send('ready', { commands: ['focus', 'undo', 'redo'] })
+  } catch (error) {
+    unmount()
+    throw error
+  }
+  return unmount
+}

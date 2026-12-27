@@ -1,0 +1,4 @@
+# Keep raw JSON, sample Markdown and bundled notices identical across checkouts.
+/packages/** text=auto eol=lf
+/fixtures/** text=auto eol=lf
+/LICENSES/** text=auto eol=lf

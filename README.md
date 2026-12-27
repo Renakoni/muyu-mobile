@@ -4,7 +4,7 @@
 
 唯一上游与首次导入来源都是 [marktext/marktext 的 `packages/muya`](https://github.com/marktext/marktext/tree/develop/packages/muya)。引擎沿用 **Muya** 的拼写，移动仓库名为 `muyu-mobile`。本实验独立构建、测试与演进，不依赖任何下游产品仓库。
 
-**目前只有架构规划。** 还没有导入源码、构建示例或验证设备。
+**当前进度**　已从桌面仓库导入 Muya，建立共享编辑会话、离线页和浏览器回归测试。三个原生客户端由各端独立实现。浏览器测试不能代替真机验证。
 
 ## 一份内核，三个客户端
 
@@ -33,30 +33,28 @@ flowchart TB
 - [代码架构](docs/ARCHITECTURE.md)说明公共层、客户端、构建产物、通信和生命周期。
 - [上游维护](docs/UPSTREAM.md)记录首次取材位置、独立构建边界和后续同步方式。
 
+## 公共起点
+
+三个客户端直接使用同一份 `dist/editor/`。目录内包含入口 HTML、所有本地资源、许可和带文件摘要的 `manifest.json`。用本地资源映射装载 `index.html`，按[公共入口约定](docs/ARCHITECTURE.md#公共接口如何接起来)连接宿主。调试时装载 `index.html?demo` 可以直接编辑[共用样稿](fixtures/roundtrip.md)。
+
+从新检出构建时使用 Node.js 22.12 或更高版本、pnpm 10.33.4。在仓库根目录执行 `pnpm install --frozen-lockfile`、`pnpm build`。离线页使用 ES 模块，浏览器预览可用 `pnpm -C packages/mobile exec vite preview`，通过本机预览地址访问。
+
+- `pnpm typecheck` 先生成 Muya 的公开类型，再检查移动层。
+- `pnpm test` 重新构建并用 Chromium 和 WebKit 测试产物。初次运行需准备浏览器，可用 `pnpm -C packages/mobile exec playwright install chromium webkit`。下载前把 `PLAYWRIGHT_BROWSERS_PATH` 设为本地缓存目录，执行测试时保持相同设置。
+- `pnpm test:muya` 运行上游内核单测。规范与行内用例分别使用 `pnpm -C packages/muya test:spec` 和 `pnpm -C packages/muya test:inline-spec`。
+
 ## 启动三个 Codex 会话
 
-同一台电脑上，首次从本仓库根目录为每端建立一个工作树。已有工作树时直接打开对应目录。
-
-```powershell
-git worktree add -b client/android ../muyu-mobile-android main
-git worktree add -b client/ios ../muyu-mobile-ios main
-git worktree add -b client/harmonyos ../muyu-mobile-harmonyos main
-```
-
-在三个目录分别打开独立会话，复制对应的启动词。每端自行推进，结束时留下本地提交、运行方法和实测范围。缺少平台工具或设备时，继续完成能验证的部分，明确列出未验证的内容。
-
-**首次启动时，只给任选的一个会话追加下面这段。** 另外两端先验证本地页面和系统通道，不重复导入上游。公共入口就绪后，另外两个 Codex 在各自干净的工作树执行 `git merge shared/editor`，共享同一份起始代码。
-
-> 这次由你按 docs/UPSTREAM.md 从桌面 packages/muya 建立共用起点。上游源码单独提交，再实现最小公共入口。确认能构建离线页后，在最后一个公共提交上执行 `git branch shared/editor` 并告知我提交号。平台代码另行提交。
+在三个工作树分别打开独立会话，复制对应的启动词。共用起点已经就绪，无需再次导入上游。各端均可直接修正核心逻辑。遇到上游问题按 [AGENTS.md](AGENTS.md) 在 `docs/upsream_issue/` 用英文记录，一事一文。交接时留下本地提交、运行方法和实测范围。
 
 ### Android · `muyu-mobile-android`
 
-> 你负责 muyu-mobile 的 Android 客户端。先读 README.md 和 docs/ARCHITECTURE.md，在 clients/android/ 独立完成最小原生接入示例。用 Android WebView 加载共享离线页，重点验证中文输入、选区手柄、键盘遮挡和渲染进程重建。直接推进实现和验证，方案由你决定。
+> 你负责 muyu-mobile 的 Android 客户端。先读 AGENTS.md、README.md 和 docs/ARCHITECTURE.md，在 clients/android/ 独立完成最小原生接入示例。用 Android WebView 加载共享离线页，重点验证中文输入、选区手柄、键盘遮挡和渲染进程重建。直接推进实现和验证，方案由你决定。
 
 ### iOS · `muyu-mobile-ios`
 
-> 你负责 muyu-mobile 的 iOS 客户端。先读 README.md 和 docs/ARCHITECTURE.md，在 clients/ios/ 独立完成最小原生接入示例。用 WKWebView 加载共享离线页，重点验证中文组词、系统选区菜单、键盘安全区和内容进程重建。直接推进实现和验证，方案由你决定。
+> 你负责 muyu-mobile 的 iOS 客户端。先读 AGENTS.md、README.md 和 docs/ARCHITECTURE.md，在 clients/ios/ 独立完成最小原生接入示例。用 WKWebView 加载共享离线页，重点验证中文组词、系统选区菜单、键盘安全区和内容进程重建。直接推进实现和验证，方案由你决定。
 
 ### 原生鸿蒙 · `muyu-mobile-harmonyos`
 
-> 你负责 muyu-mobile 的原生鸿蒙客户端。先读 README.md 和 docs/ARCHITECTURE.md，在 clients/harmonyos/ 独立完成最小原生接入示例。用 ArkWeb 加载共享离线页，重点验证本地资源、双向消息、输入法避让和渲染进程重建。直接推进实现和验证，方案由你决定。
+> 你负责 muyu-mobile 的原生鸿蒙客户端。先读 AGENTS.md、README.md 和 docs/ARCHITECTURE.md，在 clients/harmonyos/ 独立完成最小原生接入示例。用 ArkWeb 加载共享离线页，重点验证本地资源、双向消息、输入法避让和渲染进程重建。直接推进实现和验证，方案由你决定。

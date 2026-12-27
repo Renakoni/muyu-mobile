@@ -1,0 +1,104 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+
+const bundle = resolve('../../dist/editor')
+const { assets } = JSON.parse(readFileSync(resolve(bundle, 'manifest.json'), 'utf8'))
+const origin = 'https://editor.test'
+
+// A native asset loader only serves packaged files. Never fetch a missing asset.
+test.beforeEach(async ({ page }) => {
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url())
+    const file = url.pathname.slice(1)
+    if (url.origin !== origin || !Object.hasOwn(assets, file)) {
+      throw new Error('Request outside the offline bundle: ' + url.href)
+    }
+    return route.fulfill({ path: resolve(bundle, file) })
+  })
+})
+
+async function connect(page: Page) {
+  return page.evaluateHandle(() => {
+    const messages: Record<string, unknown>[] = []
+    let receive: ((raw: string) => void) | undefined
+    window.muyu!.mount({
+      send: raw => messages.push(JSON.parse(raw)),
+      listen(listener) {
+        receive = listener
+        return () => { receive = undefined }
+      },
+    })
+    const { protocol, instanceId } = messages[0]
+    let requestId = 0
+    return {
+      instanceId,
+      connected: () => Boolean(receive),
+      firstSettledChange: () => messages.find(m => m.type === 'changed' && !m.pendingComposition),
+      request(type: string, fields = {}) {
+        const count = messages.length
+        receive!(JSON.stringify({ protocol, instanceId, requestId: ++requestId, type, ...fields }))
+        return messages.length > count ? messages.at(-1) : undefined
+      },
+    }
+  })
+}
+
+test('the packaged editor loads and renders the same offline sample', async ({ page }) => {
+  await page.goto(origin + '/index.html?demo')
+  await expect(page.getByRole('textbox')).toContainText('雨后散步')
+  await expect(page.getByRole('textbox')).toContainText('下一段')
+})
+
+test('recover committed edits without accepting stale closes or old messages', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const first = await connect(page)
+  const id = await first.evaluate(h => h.instanceId)
+  await first.evaluate(h => {
+    h.request('open', { markdown: '春天🌱' })
+    h.request('command', { command: 'focus' })
+  })
+  await page.keyboard.press('End')
+  await page.keyboard.insertText('你好')
+  const edited = await first.evaluate(h => h.request('snapshot'))
+  expect(edited).toMatchObject({ markdown: '春天🌱你好\n', pendingComposition: false })
+  await first.evaluate(h => h.request('command', { command: 'undo' }))
+  expect(await first.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '春天🌱\n' })
+  await first.evaluate(h => h.request('command', { command: 'redo' }))
+  const stale = await first.evaluate((h, revision) => h.request('close', { revision }), edited!.revision)
+  expect(stale).toMatchObject({ code: 'STALE_REVISION' })
+
+  const saved = await first.evaluate(h => h.request('snapshot'))
+  expect(saved!.markdown).toBe(edited!.markdown)
+  const closed = await first.evaluate((h, revision) => h.request('close', { revision }), saved!.revision)
+  expect(closed).toMatchObject({ type: 'result' })
+  expect(await first.evaluate(h => h.connected())).toBe(false)
+
+  const next = await connect(page)
+  const old = await next.evaluate((h, instanceId) => h.request('open', { instanceId, markdown: 'stale' }), id)
+  expect(old).toBeUndefined()
+  await next.evaluate((h, markdown) => h.request('open', { markdown }), saved!.markdown)
+  expect(await next.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: saved!.markdown, revision: 0 })
+})
+
+test('composition blocks handoff until the committed text is available', async ({ page, browserName }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '输入' })
+    h.request('command', { command: 'focus' })
+  })
+  await page.keyboard.press('End')
+  const editor = page.getByRole('textbox')
+  // Native event dispatch can run microtasks between capture and the editor's handler.
+  const ime = browserName === 'chromium' ? await page.context().newCDPSession(page) : undefined
+  if (ime) await ime.send('Input.imeSetComposition', { text: 'hao', selectionStart: 3, selectionEnd: 3 })
+  else await editor.dispatchEvent('compositionstart')
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ pendingComposition: true })
+  expect(await host.evaluate(h => h.request('close', { revision: 0 }))).toMatchObject({ code: 'COMPOSITION_PENDING' })
+  if (ime) await ime.send('Input.insertText', { text: '好' })
+  else await editor.dispatchEvent('compositionend')
+  const saved = await host.evaluate(h => h.request('snapshot'))
+  expect(saved).toMatchObject({ markdown: ime ? '输入好\n' : '输入\n', pendingComposition: false })
+  expect(await host.evaluate(h => h.firstSettledChange())).toMatchObject({ revision: saved!.revision })
+})

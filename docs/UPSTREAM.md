@@ -8,7 +8,7 @@
 
 ## 首次取材参考
 
-2026-12-27 查阅的快照如下。新仓库尚未导入代码。
+2026-12-27 首次导入的快照如下。原始源码保存在本仓提交 `339cf328fe40da7cf3d1c5b8a26a9c07529b2ecf`，其中 `packages/muya` 的 Git tree ID 与上游完全一致。此后可根据移动端需要直接修改核心实现。
 
 | 项目 | 参考值 |
 | --- | --- |
@@ -16,6 +16,10 @@
 | 目录与 Git tree ID | [`packages/muya`](https://github.com/marktext/marktext/tree/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya) · `3763710a898d3dcceee945aeceb0dde5d7a78172` |
 | 上游包与入口 | [`@muyajs/core` 0.2.0](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/package.json) · [`src/index.ts`](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/index.ts) |
 | 工作区 | [根清单](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/package.json) 使用 Node.js ≥ 22.12.0、pnpm 10.33.4。[工作区配置](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/pnpm-workspace.yaml)还包含内核自己的 `examples` 与 `e2e` |
+
+## 本地差异和上游问题
+
+已记录 [WebKit 无法解析打包后的 Unicode 键](upsream_issue/webkit-case-folding-keys.md)和 [Pandoc 有序子列表的版本差异](upsream_issue/pandoc-ordered-sublist-version.md)。每个问题在 `docs/upsream_issue/` 单独用英文记录。导入时随包保留的历史仓库链接不改变本项目的上游选择。
 
 ## 保持独立，也能继续跟进上游
 
