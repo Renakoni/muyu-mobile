@@ -121,7 +121,7 @@ class Clipboard {
                 event.preventDefault();
                 this.cutHandler();
                 const block = this.muya.editor.activeContentBlock;
-                if (!event.shiftKey && block instanceof Format)
+                if (block instanceof Format)
                     block.enterHandler(event);
                 return;
             }

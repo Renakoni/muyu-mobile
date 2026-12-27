@@ -11,6 +11,7 @@ const original = '春江花月夜\n\n沿岸散步\n';
 for (const [inputType, command, range, expected] of [
     ['insertParagraph', 'insertParagraph', [0, 2, 0, 2], '春江\n\n花月夜\n\n沿岸散步\n'],
     ['insertParagraph', 'insertParagraph', [0, 2, 1, 1], '春江\n\n岸散步\n'],
+    ['insertLineBreak', 'insertLineBreak', [0, 2, 1, 1], '春江\n岸散步\n'],
     ['deleteContentBackward', 'delete', [1, 0, 1, 0], '春江花月夜沿岸散步\n'],
     ['deleteContentForward', 'forwardDelete', [0, 5, 0, 5], '春江花月夜沿岸散步\n'],
 ] as const) {

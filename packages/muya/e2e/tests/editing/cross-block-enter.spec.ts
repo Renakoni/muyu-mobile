@@ -44,4 +44,18 @@ test.describe('cross-block selection + Enter (#2443)', () => {
 
         expect(await getMarkdown(page)).toBe('Hello \n\n bar\n');
     });
+
+    test('Shift+Enter leaves one soft break and undo restores the selected paragraphs', async ({ page }) => {
+        const original = '甲乙丙\n\n丁戊己\n';
+        await loadMarkdown(page, original);
+        await page.locator(editor.paragraph).first().click();
+        await selectAcrossParagraphs(page, 1, 1);
+        await page.keyboard.press('Shift+Enter');
+
+        expect(await getMarkdown(page)).toBe('甲\n戊己\n');
+        await expect(page.locator(editor.paragraph)).toHaveCount(1);
+        await page.evaluate(() => window.muya!.undo());
+        expect(await getMarkdown(page)).toBe(original);
+        expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('乙丙\n\n丁');
+    });
 });
