@@ -2,6 +2,7 @@ import type Content from '../block/base/content';
 import type Parent from '../block/base/parent';
 import type TreeNode from '../block/base/treeNode';
 import type { Muya } from '../muya';
+import type { IResolvedTextSelection } from '../selection/types';
 import type { TState } from '../state/types';
 import type { Nullable } from '../types';
 import type { IClipboardImage } from './image';
@@ -558,12 +559,29 @@ function applyNormalizedPaste(
     }
 }
 
+// Resolve after the asynchronous clipboard work. Cutting a range can replace
+// the entire block (e.g. a code fence's language input), so re-read the caret.
+function cutSelectedBlocks(clipboard: Clipboard, selection: IResolvedTextSelection) {
+    const { anchor, focus, isSelectionInSameBlock } = selection;
+    if (isSelectionInSameBlock)
+        return anchor.block;
+
+    const live = clipboard.selection.getTextSelection();
+    if (live?.anchor.block !== anchor.block || live.anchor.offset !== anchor.offset
+        || live.focus.block !== focus.block || live.focus.offset !== focus.offset) {
+        return;
+    }
+    clipboard.cutHandler();
+    return clipboard.selection.getTextSelection()?.anchor.block;
+}
+
 async function applyTextPaste(
     clipboard: Clipboard,
-    anchorBlock: Content,
+    selection: IResolvedTextSelection,
     text: string,
     data: IPasteData,
 ): Promise<void> {
+    const anchorBlock = selection.anchor.block;
     let { html } = data;
     const { pasteType } = data;
     // Preserve source provenance before synthetic URL/table HTML promotion.
@@ -597,17 +615,21 @@ async function applyTextPaste(
                 cursorBeforeNormalize.end,
             ),
     });
-    if (!clipboard.muya.isReadOnly && clipboard.muya.isBlockInDocument(anchorBlock) && anchorBlock.getCursor())
-        clipboard.muya.transact(() => applyNormalizedPaste(clipboard, anchorBlock, text, html, pasteType));
+    if (clipboard.muya.isReadOnly || !clipboard.muya.isBlockInDocument(anchorBlock))
+        return;
+
+    // Publish the replacement as one history entry, never a cut-only snapshot.
+    clipboard.muya.transact(() => {
+        const target = cutSelectedBlocks(clipboard, selection);
+        if (target?.getCursor())
+            applyNormalizedPaste(clipboard, target, text, html, pasteType);
+    });
 }
 
 async function pasteInternalImageText(clipboard: Clipboard, data: IPasteData): Promise<void> {
-    if (clipboard.selection.getTextSelection()?.isSelectionInSameBlock === false)
-        clipboard.cutHandler();
-    // Cutting from a language input can replace its entire code block with a paragraph.
-    const textTarget = clipboard.selection.getTextSelection()?.anchor.block;
-    if (textTarget)
-        await applyTextPaste(clipboard, textTarget, data.text, { ...data, html: '' });
+    const selection = clipboard.selection.getTextSelection();
+    if (selection)
+        await applyTextPaste(clipboard, selection, data.text, { ...data, html: '' });
 }
 
 async function pasteExternalData(clipboard: Clipboard, data: IPasteData, target: Content): Promise<void> {
@@ -634,16 +656,9 @@ async function pasteExternalData(clipboard: Clipboard, data: IPasteData, target:
     if (!selection)
         return;
 
-    const { isSelectionInSameBlock, anchor } = selection;
-    const anchorBlock = anchor.block;
+    const anchorBlock = selection.anchor.block;
     if (!anchorBlock || anchorBlock !== target || muya.isReadOnly || !muya.isBlockInDocument(anchorBlock))
         return;
-
-    if (!isSelectionInSameBlock) {
-        clipboard.cutHandler();
-        await applyPaste(clipboard, data);
-        return;
-    }
 
     // Normalize newlines before computing offsets or splitting lines.
     const text = data.text.replace(/\r\n?/g, '\n');
@@ -655,17 +670,16 @@ async function pasteExternalData(clipboard: Clipboard, data: IPasteData, target:
         }
     }
 
-    if (pasteType === PasteType.NORMAL) {
-        const src = await resolveImageSrc(clipboard, imageFile);
-        if (src !== null) {
-            await insertImageSrc(clipboard, anchorBlock, src);
-            return;
-        }
-    }
-
+    const src = pasteType === PasteType.NORMAL ? await resolveImageSrc(clipboard, imageFile) : null;
     if (muya.isReadOnly || !muya.isBlockInDocument(target))
         return;
-    await applyTextPaste(clipboard, anchorBlock, text, data);
+    if (src !== null) {
+        const block = cutSelectedBlocks(clipboard, selection);
+        if (block)
+            await insertImageSrc(clipboard, block, src);
+        return;
+    }
+    await applyTextPaste(clipboard, selection, text, data);
 }
 
 async function applyPaste(clipboard: Clipboard, data: IPasteData): Promise<void> {
