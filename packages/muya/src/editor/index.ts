@@ -11,7 +11,7 @@ import { fromEvent, merge } from 'rxjs';
 import { registerBlocks } from '../block';
 import { ScrollPage } from '../block/scrollPage';
 import Clipboard from '../clipboard';
-import { CLASS_NAMES, isFirefox } from '../config';
+import { CLASS_NAMES, EVENT_KEYS, isFirefox } from '../config';
 import History from '../history';
 import InlineEngine from '../inline';
 import { Search } from '../search';
@@ -33,6 +33,13 @@ import { handleIndentShortcut, handleTabSelection, shouldHandleIndentation } fro
 import { EditTransactions } from './transactions';
 
 const debug = logger('editor:');
+
+const BLOCK_INPUT_KEYS = new Map([
+    ['insertParagraph', EVENT_KEYS.Enter],
+    ['insertLineBreak', EVENT_KEYS.Enter],
+    ['deleteContentBackward', EVENT_KEYS.Backspace],
+    ['deleteContentForward', EVENT_KEYS.Delete],
+]);
 
 // The pick/drop walkers operate on live block-tree nodes (ScrollPage,
 // Parent, Content). The tree's instance methods (queryBlock, find,
@@ -350,6 +357,54 @@ export class Editor {
             this.focus();
     }
 
+    // A system editing command can arrive without a keydown. Letting the browser
+    // split or merge block DOM directly leaves the Markdown model behind.
+    private _handleModelInput(event: InputEvent) {
+        if (!event.cancelable || event.defaultPrevented || event.isComposing || !this._isContentEvent(event))
+            return;
+
+        const { inputType } = event;
+        if (inputType === 'historyUndo' || inputType === 'historyRedo') {
+            // A fresh editor owns no history. After the first edit, never let
+            // the native stack replay a DOM change behind Muya's back.
+            if (!this.history.canUndo() && !this.history.canRedo())
+                return;
+            event.preventDefault();
+            if (inputType === 'historyUndo')
+                this.history.undo();
+            else
+                this.history.redo();
+            return;
+        }
+
+        const key = BLOCK_INPUT_KEYS.get(inputType);
+        if (!key)
+            return;
+        const selection = this.selection.getTextSelection();
+        if (!selection)
+            return;
+
+        const { anchor: { block, offset }, isCollapsed, isSelectionInSameBlock } = selection;
+        if (key === EVENT_KEYS.Backspace && (!isCollapsed || offset !== 0 || !block.previousContentInContext()))
+            return;
+        if (key === EVENT_KEYS.Delete && (!isCollapsed || offset !== block.text.length || !block.nextContentInContext()))
+            return;
+
+        event.preventDefault();
+        this.transact(() => {
+            if (isSelectionInSameBlock)
+                this.activeContentBlock = block;
+            else
+                this.clipboard.cutHandler();
+            // Use the block's key semantics without dispatching another DOM event.
+            this.activeContentBlock?.keydownHandler(new KeyboardEvent('keydown', {
+                key,
+                shiftKey: inputType === 'insertLineBreak',
+                cancelable: true,
+            }));
+        });
+    }
+
     private _dispatchEvents() {
         const { domNode } = this._muya;
 
@@ -363,7 +418,9 @@ export class Editor {
             if (this._muya.isReadOnly || this._isComposing)
                 return;
             this.transactions.flush();
-            this._inputSelection = this.selection.getSelectionState();
+            if (event instanceof InputEvent)
+                this._handleModelInput(event);
+            this._inputSelection = event.defaultPrevented ? undefined : this.selection.getSelectionState();
         }, true);
 
         const eventHandler = (event: Event) => {
