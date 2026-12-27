@@ -1,0 +1,543 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		093362F15F338549C396007B /* EditorWebViewTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BDA8576E4AF86A6395818F5 /* EditorWebViewTests.swift */; };
+		0BEA91EDC6325806A1DA1129 /* EditorAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0AED3AAD950B3BD8AC3061 /* EditorAssets.swift */; };
+		19EC0FB10609E96B242AE6E7 /* EditorAssetsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE5E08E32EFFE3F9BF709B4 /* EditorAssetsTests.swift */; };
+		327248E104F30F183E5086AE /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 611D425B71B2C232BCBAF1EC /* Foundation.framework */; };
+		3279EE2940138A1D0EBF3B93 /* roundtrip.md in Resources */ = {isa = PBXBuildFile; fileRef = F217156E6B535DAAB65DA2BE /* roundtrip.md */; };
+		3DC3E9F75279927888DE2AA2 /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 172CA02FE927C44C65361AC2 /* WebKit.framework */; };
+		52C8FDBF8DB9D7B60B4339C9 /* editor in Resources */ = {isa = PBXBuildFile; fileRef = 5F27871B73D70EA4DD61B31F /* editor */; };
+		547ADC6B99756006F1A4AED1 /* EditorSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCA310EE563D5AEE5B932B74 /* EditorSession.swift */; };
+		5BC226DEAE7A28826FC1521B /* EditorSchemeHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 607F362490323B2CF75F94C2 /* EditorSchemeHandler.swift */; };
+		5FF9320DAE3DE9546AEE51B7 /* EditorViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CBB514B65A8A28EBBC75FED3 /* EditorViewController.swift */; };
+		8B5791233B0D781D584A1E9B /* HostPort.js in Resources */ = {isa = PBXBuildFile; fileRef = F7940ECEFC597A37D2473F01 /* HostPort.js */; };
+		AD8B11C62065D9975BB0A02B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 611D425B71B2C232BCBAF1EC /* Foundation.framework */; };
+		BB56087A9B85605200C7FEC8 /* EditorSessionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAFBDAE165BAD0B06E89855C /* EditorSessionTests.swift */; };
+		D92E59EF71A6C14BCBC8B886 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EC9992D28B4B774503DD3E8 /* AppDelegate.swift */; };
+		E894B0F371EC5ECB932B5C4F /* EditorBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9AED56986141C90A143766F1 /* EditorBridge.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4C086EA853A37B0742B33183 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6AA04FBE9277AEB0CC71F998 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 10B7A93F6BAAA9FBDE5FFF7C;
+			remoteInfo = Muyu;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0BDA8576E4AF86A6395818F5 /* EditorWebViewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorWebViewTests.swift; sourceTree = "<group>"; };
+		172CA02FE927C44C65361AC2 /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		5F27871B73D70EA4DD61B31F /* editor */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = editor; path = ../../dist/editor; sourceTree = "<group>"; };
+		607F362490323B2CF75F94C2 /* EditorSchemeHandler.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorSchemeHandler.swift; sourceTree = "<group>"; };
+		611D425B71B2C232BCBAF1EC /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		6220B91151255E8FC4390DC1 /* MuyuTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MuyuTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		77420441A3CE74913080706C /* Muyu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Muyu.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8C0AED3AAD950B3BD8AC3061 /* EditorAssets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorAssets.swift; sourceTree = "<group>"; };
+		9AED56986141C90A143766F1 /* EditorBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorBridge.swift; sourceTree = "<group>"; };
+		9EC9992D28B4B774503DD3E8 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		BAFBDAE165BAD0B06E89855C /* EditorSessionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorSessionTests.swift; sourceTree = "<group>"; };
+		CBB514B65A8A28EBBC75FED3 /* EditorViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorViewController.swift; sourceTree = "<group>"; };
+		CCA310EE563D5AEE5B932B74 /* EditorSession.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorSession.swift; sourceTree = "<group>"; };
+		F217156E6B535DAAB65DA2BE /* roundtrip.md */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = net.daringfireball.markdown; name = roundtrip.md; path = ../../fixtures/roundtrip.md; sourceTree = "<group>"; };
+		F7940ECEFC597A37D2473F01 /* HostPort.js */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.javascript; path = HostPort.js; sourceTree = "<group>"; };
+		FAE5E08E32EFFE3F9BF709B4 /* EditorAssetsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = EditorAssetsTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		207D6EC5715B2EEBD7E0E151 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				327248E104F30F183E5086AE /* Foundation.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BCC0ED024908E2F408D064FB /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AD8B11C62065D9975BB0A02B /* Foundation.framework in Frameworks */,
+				3DC3E9F75279927888DE2AA2 /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		393F2AFFABDF35CDFDA8EACC /* Muyu */ = {
+			isa = PBXGroup;
+			children = (
+				9EC9992D28B4B774503DD3E8 /* AppDelegate.swift */,
+				9AED56986141C90A143766F1 /* EditorBridge.swift */,
+				607F362490323B2CF75F94C2 /* EditorSchemeHandler.swift */,
+				CBB514B65A8A28EBBC75FED3 /* EditorViewController.swift */,
+				9C0D18290DDF3FCDA06278A8 /* Host */,
+				F7940ECEFC597A37D2473F01 /* HostPort.js */,
+			);
+			name = Muyu;
+			path = Muyu;
+			sourceTree = "<group>";
+		};
+		446CB0DD76CE5E9ACC38E68D /* MuyuTests */ = {
+			isa = PBXGroup;
+			children = (
+				0BDA8576E4AF86A6395818F5 /* EditorWebViewTests.swift */,
+				FE565320ECF46E8B752C0D98 /* Host */,
+			);
+			name = MuyuTests;
+			path = MuyuTests;
+			sourceTree = "<group>";
+		};
+		873543DC7B695E651AF68031 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				87C0288659E2E9F3BCC77DC1 /* iOS */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		87C0288659E2E9F3BCC77DC1 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				611D425B71B2C232BCBAF1EC /* Foundation.framework */,
+				172CA02FE927C44C65361AC2 /* WebKit.framework */,
+			);
+			name = iOS;
+			sourceTree = "<group>";
+		};
+		9B5991F698310AD302077D8E = {
+			isa = PBXGroup;
+			children = (
+				D3691717076E4664290C6B21 /* Products */,
+				873543DC7B695E651AF68031 /* Frameworks */,
+				393F2AFFABDF35CDFDA8EACC /* Muyu */,
+				446CB0DD76CE5E9ACC38E68D /* MuyuTests */,
+				5F27871B73D70EA4DD61B31F /* editor */,
+				F217156E6B535DAAB65DA2BE /* roundtrip.md */,
+			);
+			sourceTree = "<group>";
+		};
+		9C0D18290DDF3FCDA06278A8 /* Host */ = {
+			isa = PBXGroup;
+			children = (
+				8C0AED3AAD950B3BD8AC3061 /* EditorAssets.swift */,
+				CCA310EE563D5AEE5B932B74 /* EditorSession.swift */,
+			);
+			name = Host;
+			path = Host;
+			sourceTree = "<group>";
+		};
+		D3691717076E4664290C6B21 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				77420441A3CE74913080706C /* Muyu.app */,
+				6220B91151255E8FC4390DC1 /* MuyuTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FE565320ECF46E8B752C0D98 /* Host */ = {
+			isa = PBXGroup;
+			children = (
+				FAE5E08E32EFFE3F9BF709B4 /* EditorAssetsTests.swift */,
+				BAFBDAE165BAD0B06E89855C /* EditorSessionTests.swift */,
+			);
+			name = Host;
+			path = Host;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		10B7A93F6BAAA9FBDE5FFF7C /* Muyu */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8CD15B5FC98FB36BCC3FEE1A /* Build configuration list for PBXNativeTarget "Muyu" */;
+			buildPhases = (
+				79A78029A307D087E84BAE4C /* Sources */,
+				BCC0ED024908E2F408D064FB /* Frameworks */,
+				CC8ADE8DCFE4FA7B3BB08D42 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Muyu;
+			productName = Muyu;
+			productReference = 77420441A3CE74913080706C /* Muyu.app */;
+			productType = "com.apple.product-type.application";
+		};
+		126B2B8F12F9E8AB321A91D7 /* MuyuTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4D7DA2C4045B537A7FECF4D9 /* Build configuration list for PBXNativeTarget "MuyuTests" */;
+			buildPhases = (
+				8CF146E212DFDE2F0C63980F /* Sources */,
+				207D6EC5715B2EEBD7E0E151 /* Frameworks */,
+				9143D0F768E1A7A521B3241E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A87115E821C8651DE04AC66D /* PBXTargetDependency */,
+			);
+			name = MuyuTests;
+			productName = MuyuTests;
+			productReference = 6220B91151255E8FC4390DC1 /* MuyuTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		6AA04FBE9277AEB0CC71F998 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					10B7A93F6BAAA9FBDE5FFF7C = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					126B2B8F12F9E8AB321A91D7 = {
+						CreatedOnToolsVersion = 16.0;
+						TestTargetID = 10B7A93F6BAAA9FBDE5FFF7C;
+					};
+				};
+			};
+			buildConfigurationList = 012ABBE2A2E7DEDE318C6D50 /* Build configuration list for PBXProject "Muyu" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 9B5991F698310AD302077D8E;
+			minimizedProjectReferenceProxies = 0;
+			productRefGroup = D3691717076E4664290C6B21 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				10B7A93F6BAAA9FBDE5FFF7C /* Muyu */,
+				126B2B8F12F9E8AB321A91D7 /* MuyuTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		9143D0F768E1A7A521B3241E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC8ADE8DCFE4FA7B3BB08D42 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8B5791233B0D781D584A1E9B /* HostPort.js in Resources */,
+				52C8FDBF8DB9D7B60B4339C9 /* editor in Resources */,
+				3279EE2940138A1D0EBF3B93 /* roundtrip.md in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		79A78029A307D087E84BAE4C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D92E59EF71A6C14BCBC8B886 /* AppDelegate.swift in Sources */,
+				E894B0F371EC5ECB932B5C4F /* EditorBridge.swift in Sources */,
+				5BC226DEAE7A28826FC1521B /* EditorSchemeHandler.swift in Sources */,
+				5FF9320DAE3DE9546AEE51B7 /* EditorViewController.swift in Sources */,
+				0BEA91EDC6325806A1DA1129 /* EditorAssets.swift in Sources */,
+				547ADC6B99756006F1A4AED1 /* EditorSession.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8CF146E212DFDE2F0C63980F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				093362F15F338549C396007B /* EditorWebViewTests.swift in Sources */,
+				19EC0FB10609E96B242AE6E7 /* EditorAssetsTests.swift in Sources */,
+				BB56087A9B85605200C7FEC8 /* EditorSessionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A87115E821C8651DE04AC66D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = Muyu;
+			target = 10B7A93F6BAAA9FBDE5FFF7C /* Muyu */;
+			targetProxy = 4C086EA853A37B0742B33183 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		15EBDC69C52B36D572C63EC4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.MuyuTests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Muyu.app/Muyu";
+			};
+			name = Debug;
+		};
+		64BEECD57C2ADBA5A5C9ACA0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		891E31BEB5AFB6540614364D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMPRESS_PNG_FILES = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.Muyu;
+				SDKROOT = iphoneos;
+				STRIP_PNG_TEXT = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		D4E4F59FECE37F684A054080 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E194541369DC6E72883BAF45 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.MuyuTests;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Muyu.app/Muyu";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		F71249692EE8573C1B075170 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMPRESS_PNG_FILES = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 17.4;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = org.example.Muyu;
+				SDKROOT = iphoneos;
+				STRIP_PNG_TEXT = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		012ABBE2A2E7DEDE318C6D50 /* Build configuration list for PBXProject "Muyu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D4E4F59FECE37F684A054080 /* Debug */,
+				64BEECD57C2ADBA5A5C9ACA0 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		4D7DA2C4045B537A7FECF4D9 /* Build configuration list for PBXNativeTarget "MuyuTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E194541369DC6E72883BAF45 /* Release */,
+				15EBDC69C52B36D572C63EC4 /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8CD15B5FC98FB36BCC3FEE1A /* Build configuration list for PBXNativeTarget "Muyu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F71249692EE8573C1B075170 /* Release */,
+				891E31BEB5AFB6540614364D /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 6AA04FBE9277AEB0CC71F998 /* Project object */;
+}
