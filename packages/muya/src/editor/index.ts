@@ -20,6 +20,7 @@ import { findContentDOM } from '../selection/dom';
 import { createTextSelectionState, resolveTextSelectionEndpoints } from '../selection/state';
 import JSONState from '../state';
 import { createChangePayload } from '../state/changePayload';
+import { atxHeadingPrefixLength } from '../state/headings';
 import { stateAtPath } from '../state/paths';
 import { ChangeSource } from '../types';
 import { deepClone, hasPick, isHTMLElement } from '../utils';
@@ -517,22 +518,22 @@ export class Editor {
         if (firstLeafBlock == null)
             return;
 
+        // The opening hashes can be hidden. Start in the editable heading body.
+        const offset = firstLeafBlock.blockName === 'atxheading.content'
+            ? atxHeadingPrefixLength(firstLeafBlock.text)
+            : 0;
         const cursor = {
             path: firstLeafBlock.path,
             block: firstLeafBlock,
-            anchor: {
-                offset: 0,
-            },
-            focus: {
-                offset: 0,
-            },
+            anchor: { offset },
+            focus: { offset },
         };
 
         const needUpdated
             = firstLeafBlock.blockName === 'paragraph.content'
                 && (firstLeafBlock as Format).checkNeedRender(cursor);
 
-        firstLeafBlock.setCursor(0, 0, needUpdated);
+        firstLeafBlock.setCursor(offset, offset, needUpdated);
     }
 
     transact<T>(command: () => T, isolated = false, recordSelection?: Nullable<TSelectionState>): T {

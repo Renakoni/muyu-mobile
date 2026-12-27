@@ -4,6 +4,17 @@ import { slowType } from '../helpers/keyboard';
 import { editor, floats, quickInsertItem } from '../helpers/selectors';
 
 test.describe('paragraphs and headings', () => {
+    test('initial focus types inside the first heading and preserves its marker', async ({ page }) => {
+        const height = await page.evaluate(() => {
+            window.muya!.setContent('### 标题\n');
+            window.muya!.focus();
+            return getSelection()!.getRangeAt(0).getBoundingClientRect().height;
+        });
+        expect(height).toBeGreaterThan(0);
+        await page.keyboard.insertText('新');
+        expect(await getMarkdown(page)).toBe('### 新标题\n');
+    });
+
     test('typing in a paragraph reflects in getMarkdown', async ({ page }) => {
         await page.evaluate(() => window.muya!.setContent('hello'));
         const para = page.locator(editor.paragraph).first();
