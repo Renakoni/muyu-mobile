@@ -60,4 +60,28 @@ test.describe('selection', () => {
         expect(selText).toContain('alpha');
         expect(selText).toContain('gamma');
     });
+
+    test('refocusing after a modal restores a backward selection across paragraphs', async ({ page }) => {
+        const before = await page.evaluate((selector) => {
+            const muya = window.muya!;
+            muya.setContent('甲乙丙\n\n丁戊己\n');
+            muya.focus();
+            const [first, last] = Array.from(document.querySelectorAll(selector), node =>
+                document.createTreeWalker(node, NodeFilter.SHOW_TEXT).nextNode()!);
+            document.getSelection()!.setBaseAndExtent(last, 1, first, 1);
+            return muya.getSelectionState();
+        }, editor.paragraphContent);
+        expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('乙丙\n\n丁');
+
+        const after = await page.evaluate(() => {
+            const muya = window.muya!;
+            muya.blur(true, true);
+            // MarkText focuses the DOM host before asking Muya to restore the range.
+            muya.domNode.focus();
+            muya.focus();
+            return muya.getSelectionState();
+        });
+        expect(after).toEqual(before);
+        expect(await page.evaluate(() => document.getSelection()?.toString())).toBe('乙丙\n\n丁');
+    });
 });

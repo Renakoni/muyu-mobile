@@ -131,13 +131,17 @@ class Selection {
         this._text.focusPath = [...focus.path];
     }
 
+    get cachedState(): TSelectionState | null {
+        return copySelectionState(this._state);
+    }
+
     getSelectionState(): TSelectionState | null {
         if (!this._setting && (!this._state || this._state.kind === SelectionType.TEXT)) {
             const live = this._readNative();
             if (live)
                 this._cacheText(live);
         }
-        return copySelectionState(this._state);
+        return this.cachedState;
     }
 
     getSelection(): TSelection | null {
