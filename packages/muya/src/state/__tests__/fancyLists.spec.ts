@@ -69,6 +69,11 @@ const OUTLINE = [
     '',
 ].join('\n');
 
+const pandocVersion = spawnSync('pandoc', ['--version'], { encoding: 'utf8' });
+const [major, minor, patch = 0] = (pandocVersion.stdout?.split(/\s+/)[1] ?? '').split('.').map(Number);
+// Pandoc 3.10.1 changed whether "ii." can start an ordered sublist (jgm/pandoc#11735).
+const requiresInitialOne = major > 3 || (major === 3 && (minor > 10 || (minor === 10 && patch >= 1)));
+
 const PARSE_CASES: IParseCase[] = [
     {
         name: 'upper roman with a period',
@@ -231,7 +236,9 @@ const PARSE_CASES: IParseCase[] = [
         name: 'a nested list has to start at one',
         markdown: '- x\n  ii. foo\n',
         outline: [{ list: '-', items: [['x\nii. foo']] }],
-        pandoc: [{ list: '-', items: [['x', 'ii. foo']] }],
+        pandoc: requiresInitialOne
+            ? [{ list: '-', items: [['x', 'ii. foo']] }]
+            : [{ list: '-', items: [['x', { list: 'lower-roman .', start: 2, items: [['foo']] }]] }],
     },
     {
         name: 'a # list',
@@ -517,8 +524,6 @@ describe('fancy lists: serialization', () => {
     });
 });
 
-const HAS_PANDOC = spawnSync('pandoc', ['--version']).status === 0;
-
 interface IPandocNode {
     t: string;
     c?: unknown;
@@ -581,7 +586,7 @@ function collapseSpaces(nodes: TOutline[]): TOutline[] {
         : { ...node, items: node.items.map(collapseSpaces) });
 }
 
-describe.skipIf(!HAS_PANDOC)('fancy lists: pandoc reads the same structure', () => {
+describe.skipIf(pandocVersion.status !== 0)('fancy lists: pandoc reads the same structure', () => {
     it.each([5, 10, 50, 100, 500, 1000])('reads generated Roman start %i without alphabetic ambiguity', (start) => {
         for (const style of ['lower-roman', 'upper-roman'] as const) {
             for (const delimiter of ['.', ')', '()'] as const) {
