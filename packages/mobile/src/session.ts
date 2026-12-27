@@ -42,9 +42,15 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     }
   })
   const composition = (event: Event) => {
-    pendingComposition = event.type === 'compositionstart'
+    // An IME can remove the selected range before dispatching compositionstart.
+    if (event.type === 'beforeinput' && (!(event instanceof InputEvent)
+      || !event.isComposing || event.inputType !== 'deleteByComposition')) return
+    const pending = event.type !== 'compositionend'
+    if (pendingComposition === pending) return
+    pendingComposition = pending
     notify()
   }
+  editor.domNode.addEventListener('beforeinput', composition, true)
   editor.domNode.addEventListener('compositionstart', composition, true)
   // Muya registers its commit handler during init. Report completion only after it runs.
   editor.domNode.addEventListener('compositionend', composition)
@@ -62,6 +68,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     destroy() {
       if (disposed) return
       disposed = true
+      editor.domNode.removeEventListener('beforeinput', composition, true)
       editor.domNode.removeEventListener('compositionstart', composition, true)
       editor.domNode.removeEventListener('compositionend', composition)
       editor.destroy()

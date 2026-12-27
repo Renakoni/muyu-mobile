@@ -146,10 +146,15 @@ class Clipboard {
                 return;
 
             event.preventDefault();
-            this.cutHandler();
-
-            if (replacement)
-                insertTextAtCursor(this, replacement);
+            this.muya.transact(() => {
+                this.cutHandler();
+                if (replacement)
+                    insertTextAtCursor(this, replacement);
+            });
+            // Some engines collapse the range before compositionstart. Track the
+            // completed cut now so the eventual commit undoes both operations.
+            if (event.inputType === 'deleteByComposition')
+                this.muya.editor.history.trackCompositionCut(true);
         };
 
         const pasteHandler = (event: Event) => {
@@ -163,7 +168,7 @@ class Clipboard {
         eventCenter.attachDOMEvent(document, 'cut', copyCutHandler);
         eventCenter.attachDOMEvent(document, 'paste', pasteHandler);
         eventCenter.attachDOMEvent(document, 'keydown', event => this.muya.transact(() => keydownHandler(event)));
-        eventCenter.attachDOMEvent(document, 'beforeinput', event => this.muya.transact(() => beforeInputHandler(event)));
+        eventCenter.attachDOMEvent(document, 'beforeinput', beforeInputHandler);
     }
 
     getClipboardData(): IClipboardPayload {
