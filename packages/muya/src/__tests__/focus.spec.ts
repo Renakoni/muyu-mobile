@@ -51,6 +51,7 @@ describe('editor.focus()', () => {
         expect(muya.editor.activeContentBlock).toBeNull();
 
         muya.focus();
+        expect(muya.hasFocus()).toBe(true);
         expect(muya.editor.activeContentBlock).toBe(last);
     });
 

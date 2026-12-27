@@ -477,11 +477,10 @@ export class Muya {
     }
 
     focus() {
-        if (this.isReadOnly) {
-            this.domNode.focus({ preventScroll: true });
-            return;
-        }
-        this.editor.focus();
+        if (!this.isReadOnly)
+            this.editor.focus();
+        // Setting a range can leave keyboard focus on the document body.
+        this.domNode.focus({ preventScroll: true });
     }
 
     setFocusMode(focusMode: boolean) {
