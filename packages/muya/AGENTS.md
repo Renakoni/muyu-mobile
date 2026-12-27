@@ -2,7 +2,9 @@
 
 This file provides guidance to AI agents when working inside `packages/muya`.
 
-> **Mobile workspace.** Follow the [repository guidelines](../../AGENTS.md). The sole upstream for `@muyajs/core` is [MarkText's desktop package](https://github.com/marktext/marktext/tree/develop/packages/muya). You may change or replace core source and behavior for the shared mobile engine. Record each upstream problem found during fixes in a separate English Markdown file under [docs/upsream_issue/](../../docs/upsream_issue/). Check for an existing report first.
+> **Mobile workspace.** Follow the [repository guidelines](../../AGENTS.md). The sole upstream for `@muyajs/core` is [MarkText's desktop package](https://github.com/marktext/marktext/tree/develop/packages/muya). You may change or replace core source and behavior for the shared mobile engine.
+
+Follow the [upstream reporting rules](../../docs/UPSTREAM.md#上游提报规范). Reserve [docs/upsream_issue/](../../docs/upsream_issue/) for confirmed defects that also affect unmodified MarkText or its use of Muya and that we intend to report to `marktext/marktext`. Keep mobile integration issues, local toolchain differences and unverified findings out of this directory. Check for duplicates, write one English Markdown draft per issue and leave submission to the maintainers.
 
 ## Layout inside `packages/muya`
 

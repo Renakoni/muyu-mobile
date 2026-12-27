@@ -17,13 +17,27 @@
 | 上游包与入口 | [`@muyajs/core` 0.2.0](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/package.json) · [`src/index.ts`](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/index.ts) |
 | 工作区 | [根清单](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/package.json) 使用 Node.js ≥ 22.12.0、pnpm 10.33.4。[工作区配置](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/pnpm-workspace.yaml)还包含内核自己的 `examples` 与 `e2e` |
 
-## 本地差异和上游问题
+## 上游提报规范
 
-已记录 [WebKit 无法解析打包后的 Unicode 键](upsream_issue/webkit-case-folding-keys.md)和 [Pandoc 有序子列表的版本差异](upsream_issue/pandoc-ordered-sublist-version.md)。每个问题在 `docs/upsream_issue/` 单独用英文记录。导入时随包保留的历史仓库链接不改变本项目的上游选择。
+[`docs/upsream_issue/`](upsream_issue/) 只存计划由维护者统一提交到 [marktext/marktext Issues](https://github.com/marktext/marktext/issues) 的英文草稿。**收录取决于原版 MarkText 是否受影响，以及这个问题是否需要向上游反馈。** 问题最初在哪个客户端发现、补丁改了哪个文件，都不能单独决定归属。
+
+1. **验证归属。** 用未修改的 MarkText 复现，或在对应提交的原版 `packages/muya` 中给出最小复现并说明受影响的 MarkText 使用场景。仅在移动容器、本仓桥接层或本地工具链中出现的现象，以及尚未确认的线索，留在开发交接中。
+2. **查重。** 检查本地草稿、上游 Issue、PR 和修复记录。同一问题的证据合并到原稿，上游已跟踪或已修复的问题不重复建稿。若仅本仓已修复，原版仍受影响且需要反馈，依然可以收录。
+3. **面向上游维护者起草。** 一个问题一份英文 Markdown，文件名用简短的英文短语。标题概括可观察的故障，正文写明 MarkText 版本或提交、环境、最小输入与操作、预期和实际结果。附必要的日志或对照证据，确保维护者无需访问本地工作树就能复现。
+4. **留待统一提交。** Agent 只起草和补充证据。未经明确授权，不在 GitHub 上创建 Issue、留言或提交 PR。
+
+例如，若在手机上发现撤销后正文丢失，用同一份 Markdown 和操作也能在原版 MarkText 复现，且上游尚未跟踪，就可以准备草稿。若只在移动端的键盘避让或消息传递中出错，在对应实现中修复并说明即可。
+
+## 本地兼容性改动
+
+导入后的两处调整保留在各自提交中。现有证据尚未表明它们影响原版 MarkText 的实际编辑流程。
+
+- `6c2103c` 解决打包后的 Unicode 键在特定 WebKit 环境下无法解析的问题。已验证 WebKit 与 Chromium 的差异。
+- `6927f63` 处理 Pandoc 版本导致的有序子列表测试结果差异。调整仅涉及测试预期，未改变编辑器的解析行为。
 
 ## 保持独立，也能继续跟进上游
 
-**源码**　保留 `packages/muya` 原路径和测试。首次导入单独提交，按 tree ID 复核。移动层和客户端另行演进，通用修复尽量保持小而独立。保留[上游根许可](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/LICENSE)、[Unicode 数据声明](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/inline/caseFolding.LICENSE.txt)与[字体声明](https://github.com/marktext/marktext/tree/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/assets/styles/fonts)。
+**源码**　保留 `packages/muya` 原路径和测试。首次导入单独提交，按 tree ID 复核。导入时随包保留的历史仓库链接不改变本项目的上游选择。移动层和客户端另行演进，通用修复尽量保持小而独立。保留[上游根许可](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/LICENSE)、[Unicode 数据声明](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/inline/caseFolding.LICENSE.txt)与[字体声明](https://github.com/marktext/marktext/tree/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/assets/styles/fonts)。
 
 **构建**　在本仓建立最小工作区和锁文件，只带入内核实际依赖的配置。无需桌面应用、Electron 或任何移动产品工程。上游开发入口指向源码，打包入口指向 `lib`，应在独立目录验证实际产物。
 
