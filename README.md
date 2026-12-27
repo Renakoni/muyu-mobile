@@ -32,6 +32,30 @@ flowchart TB
 - [代码架构](docs/ARCHITECTURE.md)说明公共层、客户端、构建产物、通信和生命周期。
 - [上游维护](docs/UPSTREAM.md)记录首次取材位置、独立构建边界和后续同步方式。
 
-给每个 Codex 的开场指令只需指定一个平台。
+## 启动三个 Codex 会话
 
-> 阅读 README 和代码架构，负责其中的〈平台〉客户端。自行选择实现方案，复用公共内核和离线页。涉及公共接口时说明对另外两端的影响，交接时给出可复现的运行方式和已验证范围。
+同一台电脑上，首次从本仓库根目录为每端建立一个工作树。已有工作树时直接打开对应目录。
+
+```powershell
+git worktree add -b client/android ../muyu-mobile-android main
+git worktree add -b client/ios ../muyu-mobile-ios main
+git worktree add -b client/harmonyos ../muyu-mobile-harmonyos main
+```
+
+在三个目录分别打开独立会话，复制对应的启动词。每端自行推进，结束时留下本地提交、运行方法和实测范围。缺少平台工具或设备时，继续完成能验证的部分，明确列出未验证的内容。
+
+**首次启动时，只给任选的一个会话追加下面这段。** 另外两端先验证本地页面和系统通道，不重复导入上游。公共入口就绪后，另外两个 Codex 在各自干净的工作树执行 `git merge shared/editor`，共享同一份起始代码。
+
+> 这次由你按 docs/UPSTREAM.md 从桌面 packages/muya 建立共用起点。上游源码单独提交，再实现最小公共入口。确认能构建离线页后，在最后一个公共提交上执行 `git branch shared/editor` 并告知我提交号。平台代码另行提交。
+
+### Android · `muyu-mobile-android`
+
+> 你负责 muyu-mobile 的 Android 客户端。先读 README.md 和 docs/ARCHITECTURE.md，在 clients/android/ 独立完成最小原生接入示例。用 Android WebView 加载共享离线页，重点验证中文输入、选区手柄、键盘遮挡和渲染进程重建。直接推进实现和验证，方案由你决定。
+
+### iOS · `muyu-mobile-ios`
+
+> 你负责 muyu-mobile 的 iOS 客户端。先读 README.md 和 docs/ARCHITECTURE.md，在 clients/ios/ 独立完成最小原生接入示例。用 WKWebView 加载共享离线页，重点验证中文组词、系统选区菜单、键盘安全区和内容进程重建。直接推进实现和验证，方案由你决定。
+
+### 原生鸿蒙 · `muyu-mobile-harmonyos`
+
+> 你负责 muyu-mobile 的原生鸿蒙客户端。先读 README.md 和 docs/ARCHITECTURE.md，在 clients/harmonyos/ 独立完成最小原生接入示例。用 ArkWeb 加载共享离线页，重点验证本地资源、双向消息、输入法避让和渲染进程重建。直接推进实现和验证，方案由你决定。
