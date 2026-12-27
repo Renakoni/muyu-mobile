@@ -13,7 +13,7 @@ root.addEventListener('click', event => {
   if (event.target instanceof Element && event.target.closest('a')) event.preventDefault()
 }, true)
 
-// The host resizes the viewport. Scroll only the part of the caret still below it.
+// A model-driven edit (paste, undo, redo) can move the caret without native scrolling.
 const viewport = window.visualViewport
 const viewportHeight = () => viewport?.height ?? window.innerHeight
 let previousHeight = viewportHeight()
@@ -24,8 +24,14 @@ function revealCaret() {
   const node = selection.focusNode
   // A collapsed range in an empty paragraph has no box. The empty line does.
   const caret = node instanceof Element && !node.hasChildNodes() ? node : selection.getRangeAt(0)
-  const overflow = caret.getBoundingClientRect().bottom - (viewport?.offsetTop ?? 0) - viewportHeight()
-  if (overflow > 0) window.scrollBy(0, Math.ceil(overflow))
+  const rect = caret.getBoundingClientRect()
+  if (!rect.height) return
+  const top = viewport?.offsetTop ?? 0
+  const height = viewportHeight()
+  // Some IMEs draw preedit text above the keyboard without resizing the viewport.
+  const bottom = top + height - Math.min(rect.height, height / 4)
+  if (rect.top < top) window.scrollBy(0, Math.floor(rect.top - top))
+  else if (rect.bottom > bottom) window.scrollBy(0, Math.ceil(rect.bottom - bottom))
 }
 
 const resizeTarget = viewport ?? window
@@ -34,10 +40,7 @@ resizeTarget.addEventListener('resize', () => {
   if (height < previousHeight) requestAnimationFrame(revealCaret)
   previousHeight = height
 })
-document.addEventListener('selectionchange', () => {
-  const node = getSelection()?.focusNode
-  if (node instanceof Element && !node.hasChildNodes()) revealCaret()
-})
+document.addEventListener('selectionchange', revealCaret)
 
 if (window.top === window) {
   if (new URLSearchParams(location.search).has('demo')) {

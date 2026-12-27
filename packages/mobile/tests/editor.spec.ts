@@ -50,6 +50,16 @@ test('the packaged editor loads and renders the same offline sample', async ({ p
   await expect(page.getByRole('textbox')).toContainText('下一段')
 })
 
+function readCaret(page: Page) {
+  return page.evaluate(() => {
+    const selection = getSelection()!
+    const node = selection.focusNode!
+    const rect = (node instanceof Element ? node : selection.getRangeAt(0)).getBoundingClientRect()
+    const visible = selection.isCollapsed && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight
+    return { text: node.textContent, top: rect.top, visible, spaceBelow: window.innerHeight - rect.bottom }
+  })
+}
+
 test('a shrinking viewport reveals the caret before the next keystroke', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
@@ -59,13 +69,7 @@ test('a shrinking viewport reveals the caret before the next keystroke', async (
   })
   await page.evaluate(() => document.fonts.ready)
   await page.keyboard.press('Control+End')
-  const caret = () => page.evaluate(() => {
-    const selection = getSelection()!
-    const node = selection.focusNode!
-    const rect = (node instanceof Element ? node : selection.getRangeAt(0)).getBoundingClientRect()
-    const visible = selection.isCollapsed && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight
-    return { text: node.textContent, top: rect.top, visible }
-  })
+  const caret = () => readCaret(page)
   await expect.poll(async () => (await caret()).text).toBe('末行')
   expect((await caret()).top).toBeGreaterThan(372)
   await page.setViewportSize({ width: 390, height: 372 })
@@ -74,6 +78,30 @@ test('a shrinking viewport reveals the caret before the next keystroke', async (
   await expect.poll(caret).toMatchObject({ text: '末行', visible: true })
   await page.keyboard.press('Enter')
   await expect.poll(caret).toMatchObject({ text: '', visible: true })
+})
+
+test('long paste, undo and redo keep the insertion point in view', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    // Content below the insertion point lets undo leave the caret above the viewport.
+    h.request('open', { markdown: '起始\n\n' + '原文\n\n'.repeat(35) })
+    h.request('command', { command: 'focus' })
+  })
+  await page.keyboard.press('End')
+  await page.getByRole('textbox').evaluate(editor => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '粘贴文本\n\n'.repeat(32) + '新末行')
+    editor.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))
+  })
+  const caret = () => readCaret(page)
+  await expect.poll(caret).toMatchObject({ text: '新末行', visible: true })
+  // A floating IME preedit strip can cover the last 20 CSS pixels without a resize.
+  await expect.poll(async () => (await caret()).spaceBelow).toBeGreaterThanOrEqual(20)
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  await expect.poll(caret).toMatchObject({ text: '起始', visible: true })
+  await host.evaluate(h => h.request('command', { command: 'redo' }))
+  await expect.poll(caret).toMatchObject({ text: '新末行', visible: true })
 })
 
 test('recover committed edits without accepting stale closes or old messages', async ({ page }) => {
