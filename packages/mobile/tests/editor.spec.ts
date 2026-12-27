@@ -50,6 +50,32 @@ test('the packaged editor loads and renders the same offline sample', async ({ p
   await expect(page.getByRole('textbox')).toContainText('下一段')
 })
 
+test('a shrinking viewport reveals the caret before the next keystroke', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '段落\n\n'.repeat(40) + '末行' })
+    h.request('command', { command: 'focus' })
+  })
+  await page.evaluate(() => document.fonts.ready)
+  await page.keyboard.press('Control+End')
+  const caret = () => page.evaluate(() => {
+    const selection = getSelection()!
+    const node = selection.focusNode!
+    const rect = (node instanceof Element ? node : selection.getRangeAt(0)).getBoundingClientRect()
+    const visible = selection.isCollapsed && rect.height > 0 && rect.top >= 0 && rect.bottom <= window.innerHeight
+    return { text: node.textContent, top: rect.top, visible }
+  })
+  await expect.poll(async () => (await caret()).text).toBe('末行')
+  expect((await caret()).top).toBeGreaterThan(372)
+  await page.setViewportSize({ width: 390, height: 372 })
+  // WebKit can report the new height before it delivers the first resize frame.
+  await page.evaluate(() => new Promise<number>(resolve => requestAnimationFrame(resolve)))
+  await expect.poll(caret).toMatchObject({ text: '末行', visible: true })
+  await page.keyboard.press('Enter')
+  await expect.poll(caret).toMatchObject({ text: '', visible: true })
+})
+
 test('recover committed edits without accepting stale closes or old messages', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const first = await connect(page)
