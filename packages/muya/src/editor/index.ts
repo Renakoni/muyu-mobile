@@ -421,6 +421,13 @@ export class Editor {
             fromEvent(domNode, 'compositionstart'),
         ).subscribe((event) => {
             if (event.type === 'compositionstart') {
+                // An IME can start without a printable keydown. Its insertCompositionText
+                // is not cancelable, so collapse the range before it detaches whole blocks.
+                if (!this._muya.isReadOnly && this._isContentEvent(event)
+                    && this.selection.getTextSelection()?.isSelectionInSameBlock === false) {
+                    this.clipboard.cutHandler();
+                    this.history.trackCompositionCut(true);
+                }
                 this._inputSelection = this.selection.getSelectionState();
                 this._isComposing = true;
             }
@@ -432,8 +439,10 @@ export class Editor {
                 this.transact(() => eventHandler(event), isTabKey(event) || isIndentShortcut(event), selection);
             }
             finally {
-                if (event.type === 'compositionend')
+                if (event.type === 'compositionend') {
                     this._isComposing = false;
+                    this.history.trackCompositionCut(false);
+                }
                 if (consumesInput && !this._isComposing) {
                     this._inputSelection = undefined;
                     this.selection.notify();

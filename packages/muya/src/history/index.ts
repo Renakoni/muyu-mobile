@@ -80,6 +80,7 @@ export function shouldBreakUndoGroup(
 class History {
     private _lastRecorded: number = 0;
     private _lastInputKind: Nullable<TInputKind> = null;
+    private _compositionCut?: IOperation;
     private _nextSelection: Nullable<TSelectionState> | undefined;
     private _lastSelection: Nullable<TSelectionState> = null;
     private _stack: IStack = {
@@ -142,6 +143,7 @@ class History {
     }
 
     clear() {
+        this._compositionCut = undefined;
         this._stack = {
             undo: [],
             redo: [],
@@ -184,8 +186,16 @@ class History {
     // An explicit selection becomes the undo destination for the next recorded edit.
     cutoff(selection?: TSelectionState) {
         this._lastRecorded = 0;
+        this._compositionCut = undefined;
         if (selection)
             this._nextSelection = copySelectionState(selection);
+    }
+
+    // The commit replaces the cut selection even if choosing a candidate takes
+    // longer than the typing delay. Never join it to an intervening edit.
+    trackCompositionCut(active: boolean) {
+        const { undo } = this._stack;
+        this._compositionCut = active ? undo[undo.length - 1] : undefined;
     }
 
     markInputBoundary(inputType: string, data: Nullable<string>): void {
@@ -204,18 +214,17 @@ class History {
         let selection = this._nextSelection !== undefined ? this._nextSelection : before;
         this._nextSelection = undefined;
         if (!equalSelections(selection ?? null, this._lastSelection ?? null))
-            this._lastRecorded = 0;
+            this.cutoff();
         this._lastSelection = this._selection.getSelectionState();
         this._stack.redo = [];
         let undoOperation = json1.type.invertWithDoc(op, asDoc(doc));
 
         const timestamp = Date.now();
-        if (
-            this._lastRecorded + this._options.delay > timestamp
-            && this._stack.undo.length > 0
-        ) {
+        const { undo } = this._stack;
+        const continuesCut = this._compositionCut === undo[undo.length - 1];
+        if (undo.length > 0 && (continuesCut || this._lastRecorded + this._options.delay > timestamp)) {
             const { operation: lastOperation, selection: lastSelection }
-                = this._stack.undo.pop()!;
+                = undo.pop()!;
             selection = lastSelection;
             undoOperation = json1.type.compose(undoOperation, lastOperation);
         }
