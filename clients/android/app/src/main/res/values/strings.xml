@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Muyu</string>
+    <string name="editor">Muya</string>
+    <string name="loading">打开中…</string>
+    <string name="editing">离线编辑</string>
+    <string name="composing">组词中</string>
+    <string name="updated">已存本机</string>
+    <string name="closing">正在取回</string>
+    <string name="keyboard">显示键盘</string>
+    <string name="hide_keyboard">收起键盘</string>
+    <string name="undo">撤销</string>
+    <string name="redo">重做</string>
+    <string name="preview">关闭编辑器并查看 Markdown</string>
+    <string name="source">Markdown</string>
+    <string name="local_copy">本地副本</string>
+    <string name="reopen">重新编辑</string>
+    <string name="retry">重试</string>
+    <string name="finish_composing">请先完成输入法组词</string>
+    <string name="stale">正文已变化，请重试</string>
+    <string name="failed">操作失败，请重试</string>
+    <string name="read_error">无法读取本地副本。请重试。</string>
+    <string name="write_error">写入失败，请重试</string>
+    <string name="unavailable">此 WebView 不支持编辑，请更新系统 WebView。</string>
+    <string name="load_error">无法打开编辑器。下方是上次取得的正文。</string>
+    <string name="renderer_gone">编辑器进程已退出。已取回的正文可恢复，最近输入可能丢失。</string>
+    <string name="timeout">编辑器未响应。下方是上次取得的正文，最近输入可能丢失。</string>
+</resources>
