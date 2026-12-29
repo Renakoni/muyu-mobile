@@ -6,6 +6,7 @@ import type { IHighlight, Labels } from './model/types';
 import type { IReadingSpan } from './readingText';
 import { prepareReadingLinks } from '../editor/readOnly';
 import logger from '../utils/logger';
+import { ASCII_PUNCTUATION } from '../utils/markdownEscape';
 import { tokenizer } from './lexer';
 import { profileForBlock } from './parser/profiles';
 import { getReferenceDefinition, ReferenceDefinitionIndex } from './referenceDefinitions';
@@ -79,8 +80,21 @@ class InlineEngine {
         if (block.isParent())
             debug.error('Patch can only handle content block');
 
-        const tokens = this._tokenizer(block, highlights ?? this.muya.editor.searchModule.renderedHighlights(block));
         const readOnly = this.muya.isReadOnly;
+        const ranges = highlights ?? this.muya.editor.searchModule.renderedHighlights(block);
+        const { text } = block;
+        // Inline markup and automatic links require ASCII punctuation. Leave line
+        // breaks, ignored final whitespace and highlights to the full renderer.
+        if (text && !ranges.length && !ASCII_PUNCTUATION.test(text) && !/[\r\n\0]|[ \t]$/.test(text)) {
+            const span = document.createElement('span');
+            span.className = 'mu-plain-text';
+            span.textContent = text;
+            domNode!.replaceChildren(span);
+            block.renderedSpans = readOnly ? [{ text, start: 0, end: text.length }] : undefined;
+            return;
+        }
+
+        const tokens = this._tokenizer(block, ranges);
         const renderCursor = !readOnly && cursor?.block === block ? cursor : {};
         const readingSpans: IReadingSpan[] | undefined = readOnly ? [] : undefined;
         const html = this.renderer.output(tokens, block, renderCursor, readingSpans);

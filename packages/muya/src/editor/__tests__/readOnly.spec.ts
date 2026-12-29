@@ -24,6 +24,21 @@ afterEach(() => {
 });
 
 describe('reading mode', () => {
+    it('keeps source offsets and visible highlights when plain task text is repainted', () => {
+        const text = '🌱 江边探春';
+        const muya = boot(`- [ ] ${text}\n`, true);
+        const first = muya.search('江边')!;
+        expect(first.matches).toHaveLength(1);
+        expect(first.matches[0]).toMatchObject({ start: 3, end: 5 });
+        expect(muya.domNode.querySelector('.mu-highlight')?.textContent).toBe('江边');
+
+        muya.search('');
+        expect(muya.domNode.querySelector('.mu-highlight')).toBeNull();
+        expect(muya.search('探春')!.matches[0]).toMatchObject({ start: 5, end: 7 });
+        expect(muya.domNode.querySelector('.mu-highlight')?.textContent).toBe('探春');
+        expect(muya.getMarkdown()).toBe(`- [ ] ${text}\n`);
+    });
+
     it('preserves editability across document loads without rewriting connected nodes', () => {
         const muya = boot('First document');
         const observer = new MutationObserver(() => {});
