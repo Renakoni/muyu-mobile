@@ -25,6 +25,7 @@ interface IMarkdownToStateOptions {
     texMathSingleBackslash: boolean;
     texMathDoubleBackslash: boolean;
     trimUnnecessaryCodeBlockEmptyLines: boolean;
+    disablePlantuml?: boolean;
     frontMatter: boolean;
     multilineBlockquote?: boolean;
     githubAlerts?: boolean;
@@ -484,7 +485,7 @@ export class MarkdownToState {
             value = value.replace(/\n+$/, '').replace(/^\n+/, '');
         }
 
-        const diagramType = diagramTypeOfLang(lang);
+        const diagramType = diagramTypeOfLang(lang, this._options.disablePlantuml);
         if (diagramType)
             return createDiagramState(diagramType, value);
 

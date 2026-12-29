@@ -106,6 +106,8 @@ export class MarkdownToHtml {
                 else
                     return 'vega-lite';
             })();
+            if (functionType === 'plantuml' && this._muya?.options.disablePlantuml)
+                continue;
             const render = await loadRenderer(functionType);
             const preParent = code.parentNode;
             if (!isHTMLElement(preParent))

@@ -89,6 +89,14 @@ class DiagramPreview extends Parent {
         this.domNode!.removeAttribute('role');
         this.domNode!.removeAttribute('aria-label');
 
+        // A host can also supply an existing diagram state directly.
+        if (this._type === 'plantuml' && this.muya.options.disablePlantuml) {
+            const source = document.createElement('pre');
+            source.textContent = code;
+            this.domNode!.replaceChildren(source);
+            return;
+        }
+
         if (code) {
             this.domNode!.innerHTML = i18n.t('Loading...');
             const { mermaidTheme, vegaTheme, plantumlServer, sequenceTheme } = this.muya.options;

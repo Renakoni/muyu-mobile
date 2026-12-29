@@ -154,6 +154,8 @@ function buildDiagramBlock(label: string, muya: Muya) {
 
 // Menus and insertion paths must reject math blocks when their serialized $$ syntax is disabled (#5446).
 export function canInsertLabel(label: string, muya: Muya): boolean {
+    if (label === 'diagram plantuml' && muya.options.disablePlantuml)
+        return false;
     if (label.startsWith('github-alert '))
         return muya.options.githubAlerts;
     return label !== 'math-block' || muya.options.texMathDollars;
