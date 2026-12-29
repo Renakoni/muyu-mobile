@@ -25,6 +25,21 @@ function generate(
     }).generate(markdown) as unknown as IStateLike[];
 }
 
+it('allows block extensions to interrupt a paragraph after earlier blank lines', () => {
+    const markdown = 'intro\n\none\n[^id]: note\n\ntwo\n$$\nx=2\n$$\n\nthree\n>>>\nfirst\n\nsecond\n>>>\n\ntail';
+    const states = new MarkdownToState({ footnote: true, multilineBlockquote: true }).generate(markdown);
+    expect(states).toMatchObject([
+        { name: 'paragraph', text: 'intro' },
+        { name: 'paragraph', text: 'one' },
+        { name: 'footnote', meta: { identifier: 'id' } },
+        { name: 'paragraph', text: 'two' },
+        { name: 'math-block', text: 'x=2' },
+        { name: 'paragraph', text: 'three' },
+        { name: 'block-quote', children: [{ text: 'first' }, { text: 'second' }] },
+        { name: 'paragraph', text: 'tail' },
+    ]);
+});
+
 // Defensive regression test for marktext commit 23435ce6 (#1733 / PR #1835).
 // In the legacy marked fork that marktext shipped, the list tokenizer forgot
 // to subtract the four-character `[x] ` checkbox prefix from the indentation

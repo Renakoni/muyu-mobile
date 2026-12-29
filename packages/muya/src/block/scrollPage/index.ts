@@ -5,8 +5,9 @@ import type Content from '../base/content';
 import type TreeNode from '../base/treeNode';
 import type { IConstructor, TBlockPath } from '../types';
 import { BLOCK_DOM_PROPERTY } from '../../config';
+import { transferHeadingId } from '../../state/getTOC';
 import { ChangeSource } from '../../types';
-import { isHTMLElement, isMouseEvent } from '../../utils';
+import { getDefer, isHTMLElement, isMouseEvent } from '../../utils';
 import logger from '../../utils/logger';
 import Parent from '../base/parent';
 
@@ -19,6 +20,12 @@ interface IBlurFocus {
 
 export class ScrollPage extends Parent {
     private _blurFocus: IBlurFocus = { blur: null, focus: null };
+
+    // The model already contains the entire document. Only this view's
+    // unmounted suffix is deferred. Edits to the prefix can change its length.
+    private _pending: TState[] = [];
+    private _frame: number | undefined;
+    private _completion?: ReturnType<typeof getDefer<boolean>>;
 
     static override blockName = 'scrollpage';
 
@@ -39,15 +46,17 @@ export class ScrollPage extends Parent {
         return block as IConstructor<Parent>;
     }
 
-    static create(muya: Muya, state: TState[]) {
+    static create(muya: Muya, state: TState[], progressive = false) {
         const scrollPage = new ScrollPage(muya);
 
-        scrollPage.append(
-            ...state.map((block) => {
-                return this.loadBlock(block.name).create(muya, block);
-            }),
-        );
+        scrollPage._pending = state.slice().reverse();
+        if (progressive)
+            scrollPage._mountFrame();
+        else
+            scrollPage.finishMount();
 
+        if (scrollPage.isMounting)
+            scrollPage.domNode!.setAttribute('aria-busy', 'true');
         scrollPage.parent!.domNode!.appendChild(scrollPage.domNode!);
 
         return scrollPage;
@@ -82,17 +91,93 @@ export class ScrollPage extends Parent {
         const { domNode } = this;
 
         eventCenter.attachDOMEvent(domNode!, 'click', this._clickHandler.bind(this));
+        eventCenter.attachDOMEvent(this.muya.domNode, 'keydown', (event) => {
+            if (!this.isMounting || !(event instanceof KeyboardEvent))
+                return;
+            if (((event.key === 'End' || event.key.toLowerCase() === 'a') && (event.ctrlKey || event.metaKey))
+                || (event.key === 'ArrowDown' && event.metaKey)) {
+                this.finishMount();
+            }
+        }, true);
+    }
+
+    get isMounting() {
+        return this._pending.length > 0;
+    }
+
+    get pendingMount() {
+        if (!this.isMounting)
+            return null;
+        this._completion ??= getDefer<boolean>();
+        return this._completion.promise;
+    }
+
+    * pendingHeadings() {
+        const last = this.length() + this._pending.length - 1;
+        for (let i = this._pending.length - 1; i >= 0; i--) {
+            const state = this._pending[i];
+            if (state.name === 'atx-heading' || state.name === 'setext-heading')
+                yield { state, index: last - i };
+        }
+    }
+
+    private _appendBatch(deadline: number) {
+        const blocks: Parent[] = [];
+        // A cold first render can use the entire frame on one paragraph.
+        // Keep a screen of neighbours available for immediate native selection.
+        const minimum = this.children.head ? 1 : 24;
+        while (this.isMounting && blocks.length < 256) {
+            const state = this._pending.pop()!;
+            const block = ScrollPage.loadBlock(state.name).create(this.muya, state);
+            if (state.name === 'atx-heading' || state.name === 'setext-heading')
+                transferHeadingId(state, block);
+            blocks.push(block);
+            if (deadline !== Infinity && blocks.length >= minimum && performance.now() >= deadline)
+                break;
+        }
+        this.append(...blocks);
+    }
+
+    private _mountFrame = () => {
+        this._frame = undefined;
+        // A full-tree request can afford larger batches to avoid repeatedly
+        // laying out all preceding siblings. Continue to yield between them.
+        const budget = this._completion ? 24 : 8;
+        this.muya.runDocumentUpdate(() => this._appendBatch(performance.now() + budget));
+        if (this.isMounting)
+            this._frame = requestAnimationFrame(this._mountFrame);
+        else
+            this.cancelMount();
+    };
+
+    cancelMount() {
+        if (this._frame !== undefined)
+            cancelAnimationFrame(this._frame);
+        this._frame = undefined;
+        this._completion?.resolve(!this.isMounting);
+        this._completion = undefined;
+        this._pending = [];
+        this.domNode!.removeAttribute('aria-busy');
+    }
+
+    /** A selection or jump may address an unmounted block before the next paint. */
+    finishMount(through = Infinity) {
+        if (!this.isMounting)
+            return;
+        this.muya.runDocumentUpdate(() => {
+            while (this.isMounting && this.length() <= through)
+                this._appendBatch(Infinity);
+        });
+        if (!this.isMounting)
+            this.cancelMount();
     }
 
     updateState(state: TState[]) {
-        const { muya } = this;
-        muya.ui.hideAllFloatTools();
+        this.cancelMount();
+        this.muya.ui.hideAllFloatTools();
         this.empty();
-        this.append(
-            ...state.map((block) => {
-                return ScrollPage.loadBlock(block.name).create(muya, block);
-            }),
-        );
+        this._pending = state.slice().reverse();
+        this.finishMount();
     }
 
     /** One undo step, preserving adjacent block instances; the caller restores the replacement's selection. */
@@ -113,6 +198,8 @@ export class ScrollPage extends Parent {
             return this;
 
         const p = path.shift() as number;
+        if (p >= this.length() && p < this.length() + this._pending.length)
+            this.finishMount(p);
         const block = this.find(p) as Parent & { queryBlock: (p: TBlockPath) => Parent | Content | undefined };
         return block && path.length ? block.queryBlock(path) : block;
     }
@@ -206,7 +293,7 @@ export class ScrollPage extends Parent {
             const lastChildDom = lastChild.domNode;
             const { bottom } = lastChildDom!.getBoundingClientRect();
 
-            if (clientY > bottom) {
+            if (clientY > bottom && !this.isMounting) {
                 if (
                     lastChild.blockName === 'paragraph'
                     && lastContentBlock.text === ''

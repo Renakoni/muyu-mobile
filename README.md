@@ -1,10 +1,10 @@
 # muyu-mobile
 
-面向 **Android、iOS、原生鸿蒙** 的独立 Muya 编辑器内核实验。目标是维护一份可以跨三个系统使用的编辑引擎，并为每个系统提供一个能独立运行的最小接入示例。
+面向 **Android、iOS、原生鸿蒙** 的共享 Markdown 编辑内核。三个系统使用同一份离线编辑页。宿主负责接入系统输入法、文件和生命周期。
 
-唯一上游与首次导入来源都是 [marktext/marktext 的 `packages/muya`](https://github.com/marktext/marktext/tree/develop/packages/muya)。引擎沿用 **Muya** 的拼写，移动仓库名为 `muyu-mobile`。本实验独立构建、测试与演进，不依赖任何下游产品仓库。
+唯一上游与首次导入来源都是 [marktext/marktext 的 `packages/muya`](https://github.com/marktext/marktext/tree/develop/packages/muya)。引擎沿用 **Muya** 的拼写，移动仓库名为 `muyu-mobile`。内核独立构建和测试，不依赖下游产品仓库。
 
-**当前进度**　已从桌面仓库导入 Muya，建立共享编辑会话、离线页和浏览器回归测试。三个原生客户端由各端独立实现。浏览器测试不能代替真机验证。
+**接入方式**　通过[协议 1](docs/PROTOCOL.md)连接编辑、阅读和源码模式，处理工具栏、搜索、目录、图片、导出和修订快照。宿主从 `ready.commands` 获取当前包的能力。浏览器回归覆盖共用行为，输入法与系统集成仍需各端验证。
 
 ## 一份内核，三个客户端
 
@@ -40,6 +40,7 @@ flowchart TB
 从新检出构建时使用 Node.js 22.12 或更高版本、pnpm 10.33.4。在仓库根目录执行 `pnpm install --frozen-lockfile`、`pnpm build`。离线页使用 ES 模块，浏览器预览可用 `pnpm -C packages/mobile exec vite preview`，通过本机预览地址访问。
 
 - `pnpm typecheck` 先生成 Muya 的公开类型，再检查移动层。
+- `pnpm benchmark dist/editor short handoff` 在已构建的离线页上测首改和尾搜，见[长文档测量](docs/LONG_DOCUMENTS.md)。
 - `pnpm test` 重新构建并用 Chromium 和 WebKit 测试产物。初次运行需准备浏览器，可用 `pnpm -C packages/mobile exec playwright install chromium webkit`。下载前把 `PLAYWRIGHT_BROWSERS_PATH` 设为本地缓存目录，执行测试时保持相同设置。
 - `pnpm test:muya` 运行上游内核单测。规范与行内用例分别使用 `pnpm -C packages/muya test:spec` 和 `pnpm -C packages/muya test:inline-spec`。
 - `pnpm archive` 使用 Python 3 标准库校验刚刚测过的 `dist/editor/`，生成 `dist/muyu-editor-<version>.zip` 和对应的 `.zip.sha256`。入口位于归档根目录，分发时保留 `licenses/`。宿主固定 ZIP 的 SHA-256，替换版本时一起更新摘要。详见[离线包和协议样例](docs/PROTOCOL.md)。

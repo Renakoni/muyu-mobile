@@ -226,9 +226,13 @@ function consumeInlineSource(state: ILexState): void {
 
         if (!state.pending)
             state.pendingStartPos = state.pos;
-        state.pending += state.src[0];
-        state.src = state.src.substring(1);
-        state.pos++;
+        // Markup starts with ASCII punctuation. A bare URL or email can
+        // start after CJK punctuation or whitespace, but not inside an
+        // alphanumeric word. Keep these runs separate and count UTF-16 units.
+        const plain = /^(?:\P{ASCII}+|[a-zA-Z0-9]+|[ \t]+)/u.exec(state.src)?.[0] ?? state.src[0];
+        state.pending += plain;
+        state.src = state.src.substring(plain.length);
+        state.pos += plain.length;
     }
 
     pushPending(state);

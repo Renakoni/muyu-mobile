@@ -1,6 +1,7 @@
 import type Content from '../block/base/content';
 import type Parent from '../block/base/parent';
 import type { Muya } from '../muya';
+import type { TState } from './types';
 import { parseInline } from '../inline/parser/lexer';
 import { tokensToInlineHtml, tokensToPlainText } from '../inline/projection';
 import { getUniqueId } from '../utils';
@@ -18,15 +19,38 @@ interface IHeadingBlock extends Parent {
     meta: { level: number };
 }
 
-const slugCache = new WeakMap<Parent, string>();
+const slugCache = new WeakMap<Parent | TState, string>();
 
-export function stableSlug(block: Parent): string {
+export function transferHeadingId(state: TState, block: Parent) {
+    const id = slugCache.get(state);
+    if (id !== undefined)
+        slugCache.set(block, id);
+}
+
+export function stableSlug(block: Parent | TState): string {
     let slug = slugCache.get(block);
     if (slug == null) {
         slug = getUniqueId();
         slugCache.set(block, slug);
     }
     return slug;
+}
+
+export function resolveHeading(muya: Muya, slug: string): Parent | null {
+    const page = muya.editor.scrollPage;
+    if (!page)
+        return null;
+    for (const block of page.children.iterator()) {
+        if (block.isParent() && slugCache.get(block) === slug)
+            return block;
+    }
+    for (const { state, index } of page.pendingHeadings()) {
+        if (slugCache.get(state) === slug) {
+            const block = page.queryBlock([index]);
+            return block?.isParent() ? block : null;
+        }
+    }
+    return null;
 }
 
 export function getTOC(muya: Muya): ITocItem[] {
@@ -41,15 +65,7 @@ export function getTOC(muya: Muya): ITocItem[] {
 
     const items: ITocItem[] = [];
 
-    for (const node of scrollPage.children.iterator()) {
-        const { blockName } = node;
-        if (blockName !== 'atx-heading' && blockName !== 'setext-heading')
-            continue;
-
-        const block = node as IHeadingBlock;
-        const head = block.children.head as Content | null;
-        const text = head?.text ?? '';
-
+    function add(blockName: string, text: string, level: number, slug: string) {
         // One token pass feeds both serializations so the outline's shown text
         // and its slug stay in step; `githubSlug` has to match the anchor id the
         // HTML export injects from `heading.textContent`.
@@ -66,11 +82,23 @@ export function getTOC(muya: Muya): ITocItem[] {
         items.push({
             content,
             contentHtml,
-            lvl: block.meta.level,
-            slug: stableSlug(block),
+            lvl: level,
+            slug,
             githubSlug: generateGithubSlug(content),
         });
     }
+
+    for (const node of scrollPage.children.iterator()) {
+        const { blockName } = node;
+        if (blockName !== 'atx-heading' && blockName !== 'setext-heading')
+            continue;
+
+        const block = node as IHeadingBlock;
+        const head = block.children.head as Content | null;
+        add(blockName, head?.text ?? '', block.meta.level, stableSlug(block));
+    }
+    for (const { state } of scrollPage.pendingHeadings())
+        add(state.name, state.text, state.meta.level, stableSlug(state));
 
     return items;
 }

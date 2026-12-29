@@ -86,7 +86,7 @@ class Parent extends TreeNode {
     }
 
     length() {
-        return this.reduce((acc: number) => acc + 1, 0);
+        return this.children.length;
     }
 
     offset(node: TreeNode) {
@@ -271,9 +271,7 @@ class Parent extends TreeNode {
     breadthFirstTraverse(this: Parent, callback: (node: TreeNode) => void) {
         const queue: TreeNode[] = [this];
 
-        while (queue.length) {
-            const node = queue.shift()!;
-
+        for (const node of queue) {
             callback(node);
 
             if (node.isParent())
@@ -285,13 +283,14 @@ class Parent extends TreeNode {
         const stack: TreeNode[] = [this];
 
         while (stack.length) {
-            const node = stack.shift()!;
+            const node = stack.pop()!;
 
             callback(node);
 
             if (node.isParent()) {
-                // Prepend children in order so traversal visits the first document block first.
-                node.children.forEach((child, i) => stack.splice(i, 0, child));
+                // Push in reverse so the first child is visited first without shifting a large array.
+                for (let child = node.children.tail; child; child = child.prev)
+                    stack.push(child);
             }
         }
     }

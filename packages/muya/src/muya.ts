@@ -37,7 +37,7 @@ import {
 } from './selection/offsetCursor';
 import { createTextSelectionState } from './selection/state';
 import { SelectionType } from './selection/types';
-import { stableSlug } from './state/getTOC';
+import { resolveHeading } from './state/getTOC';
 import { atxHeadingBody, atxHeadingBodyRange } from './state/headings';
 import { isAnyListState, isAtxHeadingState, isCodeBlockState, isSetextHeadingState, markdownListMarker } from './state/types';
 import { ChangeSource } from './types';
@@ -255,13 +255,18 @@ export class Muya {
         });
     }
 
-    init(options: { focus?: boolean } = {}) {
+    init(options: { focus?: boolean; progressive?: boolean } = {}) {
         this.runDocumentUpdate(() => this.editor.init({ ...options, focus: !this.isReadOnly && options.focus !== false }));
         this._refreshReadingPresentation();
         if (Muya.plugins.length) {
             for (const { plugin: Plugin, options: opts } of Muya.plugins)
                 this._uiPlugins[Plugin.pluginName] = new Plugin(this, opts);
         }
+    }
+
+    /** Null when ready. A pending mount resolves false on replacement or destruction. */
+    get pendingMount(): Promise<boolean> | null {
+        return this.editor.scrollPage?.pendingMount ?? null;
     }
 
     /** Repaint host-owned shortcut hints without changing document or selection state. */
@@ -319,19 +324,12 @@ export class Muya {
 
     /** Resolve a live outline ID without moving the editing selection. */
     revealHeading(slug: string): boolean {
-        const page = this.editor.scrollPage;
-        if (!page)
+        const block = resolveHeading(this, slug);
+        if (!block?.domNode)
             return false;
-        for (const block of page.children.iterator()) {
-            if (block.blockName !== 'atx-heading' && block.blockName !== 'setext-heading')
-                continue;
-            if (block.isParent() && stableSlug(block) === slug && block.domNode) {
-                revealBlock(block);
-                block.domNode.scrollIntoView({ block: 'start' });
-                return true;
-            }
-        }
-        return false;
+        revealBlock(block);
+        block.domNode.scrollIntoView({ block: 'start' });
+        return true;
     }
 
     /** Capture transient section folds before switching documents. */
@@ -1698,6 +1696,7 @@ export class Muya {
     }
 
     destroy() {
+        this.editor.scrollPage?.cancelMount();
         this.editor.inlineEngine.dispose();
         this.editor.textDrag?.destroy();
         this.editor.selection.cancel();

@@ -72,7 +72,7 @@ test('a shrinking viewport reveals the caret before the next keystroke', async (
   await page.goto(origin + '/index.html')
   const host = await connect(page)
   await host.evaluate(h => {
-    h.request('open', { markdown: '段落\n\n'.repeat(40) + '末行' })
+    h.request('open', { markdown: '段落\n\n'.repeat(400) + '末行' })
     h.request('command', { command: 'focus' })
   })
   await page.evaluate(() => document.fonts.ready)

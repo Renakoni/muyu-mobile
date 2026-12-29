@@ -45,20 +45,24 @@ export async function connect(page: Page) {
       receive!(JSON.stringify({ protocol, instanceId, requestId: ++requestId, type, ...fields }))
       return messages.length > count ? messages.at(-1) : undefined
     }
+    function commandAsync(command: string, args = {}) {
+      return new Promise<Record<string, unknown>>(resolve => {
+        replies.set(requestId + 1, resolve)
+        request('command', { command, ...args })
+      })
+    }
     return {
       instanceId,
       messages,
       request,
+      commandAsync,
       connected: () => Boolean(receive),
       firstSettledChange: () => messages.find(m => m.type === 'changed' && !m.pendingComposition),
       command(command: string, args = {}) {
         return request('command', { command, ...args })
       },
       export(revision: number, print = false) {
-        return new Promise<Record<string, unknown>>(resolve => {
-          replies.set(requestId + 1, resolve)
-          request('command', { command: 'export', revision, print })
-        })
+        return commandAsync('export', { revision, print })
       },
     }
   })

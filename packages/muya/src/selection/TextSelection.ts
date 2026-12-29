@@ -106,6 +106,7 @@ class TextSelection {
 
     selectAllContent() {
         const { _scrollPage: scrollPage } = this;
+        scrollPage?.finishMount();
         const aBlock = scrollPage?.firstContentInDescendant();
         const fBlock = scrollPage?.lastContentInDescendant();
 

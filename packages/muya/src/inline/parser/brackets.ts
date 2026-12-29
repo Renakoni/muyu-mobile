@@ -114,6 +114,8 @@ export class BracketScanner {
             const match = readProtected(source, window.local(index), codeSpans, rules, features, offset);
             return { ...match, end: window.absolute(match.end) };
         };
+        if (!source.includes('['))
+            return;
         const openers: IOpener[] = [];
         for (let i = 0; i < source.length; i++) {
             const { end } = readProtected(source, i, codeSpans, rules, features, offset);

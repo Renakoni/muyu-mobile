@@ -17,8 +17,12 @@ root.addEventListener('click', event => {
 const viewport = window.visualViewport
 const viewportHeight = () => viewport?.height ?? window.innerHeight
 let previousHeight = viewportHeight()
+let navigationCaret: { node: Node | null, offset: number } | undefined
 function revealCaret() {
   const selection = getSelection()
+  if (selection && navigationCaret?.node === selection.focusNode && navigationCaret.offset === selection.focusOffset)
+    return
+  navigationCaret = undefined
   if (!selection?.isCollapsed || !selection.rangeCount || !root.contains(selection.focusNode)
     || !(document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable)
     || root.hasAttribute('data-composing')
@@ -40,10 +44,20 @@ const resizeTarget = viewport ?? window
 let frame = 0
 let settled = 0
 function cancelReveal() {
+  navigationCaret = undefined
   cancelAnimationFrame(frame)
   clearTimeout(settled)
   settled = 0
 }
+
+// An outline jump preserves the editing caret. A queued selectionchange
+// from the preceding edit or search must not scroll back to it.
+root.addEventListener('muyu-navigate', () => {
+  cancelReveal()
+  const selection = getSelection()
+  if (selection?.isCollapsed)
+    navigationCaret = { node: selection.focusNode, offset: selection.focusOffset }
+})
 
 // Some web views scroll again after the final IME resize. Respect a gesture
 // or a focus change, but do not treat the browser's own scroll as a gesture.

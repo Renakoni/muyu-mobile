@@ -1,6 +1,6 @@
 {
   "name": "muyu-mobile-editor",
-  "version": "0.2.0-rc.2",
+  "version": "0.2.0-rc.3",
   "muyuProtocol": 1,
   "private": true,
   "type": "module",

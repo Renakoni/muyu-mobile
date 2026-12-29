@@ -174,6 +174,10 @@ class Selection {
     }
 
     getImageSelection(): IImageSelection | null {
+        // Native text selection cannot create an image selection. Reading it
+        // during each inline render would force layout while mounting blocks.
+        if (this._state?.kind !== SelectionType.IMAGE)
+            return null;
         const selection = this.getSelection();
         return selection?.kind === SelectionType.IMAGE ? selection : null;
     }

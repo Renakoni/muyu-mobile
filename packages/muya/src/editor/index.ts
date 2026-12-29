@@ -337,13 +337,13 @@ export class Editor {
         }
     }
 
-    init(options: { focus?: boolean } = {}) {
+    init(options: { focus?: boolean; progressive?: boolean } = {}) {
         registerBlocks();
 
         const muya = this._muya;
         const state = this.jsonState.getState();
 
-        this.scrollPage = ScrollPage.create(muya, state);
+        this.scrollPage = ScrollPage.create(muya, state, options.progressive);
 
         this._dispatchEvents();
         // Hovering a rendered link wrapper dispatches `muya-link-tools` so the
@@ -623,6 +623,7 @@ export class Editor {
     updateContents(operation: JSONOp, selection: Nullable<TSelectionState>, source: ChangeSource) {
         if (!this._muya.canMutate)
             return;
+        this.scrollPage?.finishMount();
         return this.transactions.apply(operation, { selection, source });
     }
 

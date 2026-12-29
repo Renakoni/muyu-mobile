@@ -109,19 +109,15 @@ class JSONState {
             else if (i < nextState.length) {
                 components.push(json1.insertOp([i], asDoc(nextState[i]))!);
             }
+            else {
+                components.push(json1.removeOp([i])!);
+            }
         }
 
-        // Remove surplus trailing blocks from the end so earlier indices stay
-        // stable while composing.
-        for (let i = prevState.length - 1; i >= nextState.length; i--)
-            components.push(json1.removeOp([i])!);
-
-        // Compose from null: an empty array is not a valid json1 identity operation.
-        let composed: JSONOp = null;
-        for (const component of components)
-            composed = json1.type.compose(composed, component);
-
-        return composed;
+        // Each top-level index occurs once in ascending order. This is already
+        // one JSON1 operation, including trailing removals in original coordinates.
+        // Pairwise composition would copy the growing operation for each block.
+        return components.length > 1 ? components : components[0] ?? null;
     }
 
     /**
