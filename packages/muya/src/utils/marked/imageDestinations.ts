@@ -56,9 +56,11 @@ function htmlImages(raw: string, record: RecordRange) {
                 return;
             const attr = node.sourceCodeLocation?.attrs?.src;
             if (node.tagName === 'img' && attr) {
-                const value = /^src\s*=\s*(['"]?)([\s\S]*?)\1$/i.exec(raw.slice(attr.startOffset, attr.endOffset));
-                if (value)
-                    record(attr.endOffset - value[1].length - value[2].length, value[2].length);
+                const value = /^src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"']+))$/i.exec(raw.slice(attr.startOffset, attr.endOffset));
+                if (value) {
+                    const src = value[1] ?? value[2] ?? value[3];
+                    record(attr.endOffset - (value[3] ? 0 : 1) - src.length, src.length);
+                }
             }
         }
         if ('childNodes' in node)
@@ -101,24 +103,48 @@ export function imageDestinations(markdown: string, options: ILexOption = {}): I
     const definitions = new Set<string>();
     const ranges: { start: number; length: number; label?: string }[] = [];
 
-    function walk(items: Token[], from: number, limit: number) {
+    // Surplus cells are ignored by the parser. Bound each lookup to its
+    // own row so an example cannot steal a later match.
+    function walkTable(token: Tokens.Table, start: number, limit: number) {
+        for (const [i, row] of [token.header, ...token.rows].entries()) {
+            if (i === 1)
+                start = text.indexOf('\n', start) + 1; // skip the delimiter row
+            const newline = text.indexOf('\n', start);
+            const end = newline < 0 ? limit : Math.min(newline, limit);
+            for (const cell of row)
+                start = walk(cell.tokens, start, end, true);
+            start = end + 1;
+        }
+    }
+
+    function walk(items: Token[], from: number, limit: number, inCell = false): number {
+        // Marked unescapes pipes before tokenizing a table cell.
+        const spelling = (value: string) => inCell ? value.replaceAll('|', '\\|') : value;
         let inCode = false;
         for (const token of items) {
             const { raw } = token;
-            const span = locate(text, raw, from, limit);
+            const span = locate(text, spelling(raw), from, limit);
             if (!span)
                 continue;
             from = span.end;
             const record: RecordRange = (offset, length, label) => {
-                if (length > 0 && !/^data:/i.test(raw.slice(offset, offset + length)))
-                    ranges.push({ start: span.at(offset), length, label });
+                const src = raw.slice(offset, offset + length);
+                // A multiline HTML attribute can contain stripped quote/list
+                // prefixes. It is not a contiguous document image path.
+                if (!src || /^data:/i.test(src) || src.includes('\n'))
+                    return;
+                const start = span.at(inCell ? spelling(raw.slice(0, offset)).length : offset);
+                ranges.push({ start, length: spelling(src).length, label });
             };
             if (token.type === 'html') {
                 inCode = 'inRawBlock' in token && !!token.inRawBlock;
                 if (!inCode)
                     htmlImages(raw, record);
+                continue;
             }
-            else if (!inCode && token.type === 'image') {
+            if (inCode)
+                continue;
+            if (token.type === 'image') {
                 const inline = link.exec(raw);
                 if (inline) {
                     destination(raw, inline, record);
@@ -126,7 +152,7 @@ export function imageDestinations(markdown: string, options: ILexOption = {}): I
                 }
                 const ref = reflink.exec(raw) ?? nolink.exec(raw);
                 if (ref)
-                    used.add((ref[2] || ref[1]).toLowerCase().replace(/\s+/g, ' '));
+                    used.add((ref[2] || ref[1]).trim().toLowerCase().replace(/\s+/g, ' '));
             }
             else if (token.type === 'def' && !definitions.has(token.tag)) {
                 definitions.add(token.tag);
@@ -134,17 +160,17 @@ export function imageDestinations(markdown: string, options: ILexOption = {}): I
                 if (def)
                     destination(raw, def, record, token.tag);
             }
-            else if (!inCode && token.type === 'table') {
-                const cells: Tokens.TableCell[] = token.header.concat(...token.rows);
-                walk(cells.flatMap(cell => cell.tokens), span.start, span.end);
+            else if (token.type === 'table') {
+                walkTable(token as Tokens.Table, span.start, span.end);
             }
-            else if (!inCode && token.type === 'list') {
+            else if (token.type === 'list') {
                 walk(token.items, span.start, span.end);
             }
-            else if (!inCode && 'tokens' in token && token.tokens) {
-                walk(token.tokens, span.start, span.end);
+            else if ('tokens' in token && token.tokens) {
+                walk(token.tokens, span.start, span.end, inCell);
             }
         }
+        return from;
     }
     walk(tokens, text.length - source.length, text.length);
     let removed = 0;
