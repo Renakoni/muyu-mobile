@@ -31,6 +31,43 @@ function readCaret(page: Page) {
   })
 }
 
+test('a late keyboard scroll is corrected unless the user takes over scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 609 })
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '窗边的春天\n\n'.repeat(30) })
+    h.command('focus')
+  })
+  await page.evaluate(() => document.fonts.ready)
+  const paragraph = page.locator('p').nth(10)
+  await paragraph.click()
+  await expect.poll(async () => (await readCaret(page)).top).toBeGreaterThan(334)
+  for (const manual of [false, true]) {
+    const height = manual ? 286 : 334
+    await page.evaluate(manual => {
+      const target = window.visualViewport ?? window
+      target.addEventListener('resize', () => {
+        window.setTimeout(() => {
+          // A WebView may adjust scroll again after its last viewport resize.
+          if (manual) document.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+          window.scrollBy(0, -80)
+          document.body.dataset.displaced = String(manual)
+        }, 90)
+      }, { once: true })
+    }, manual)
+    await page.setViewportSize({ width: 360, height })
+    await expect(page.locator('body')).toHaveAttribute('data-displaced', String(manual))
+    if (manual) {
+      // Wait beyond the final correction, which must have been cancelled.
+      await page.waitForTimeout(240)
+      expect((await readCaret(page)).visible).toBe(false)
+    } else {
+      await expect.poll(async () => (await readCaret(page)).spaceBelow).toBeGreaterThan(15)
+    }
+  }
+})
+
 test('a shrinking viewport reveals the caret before the next keystroke', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)

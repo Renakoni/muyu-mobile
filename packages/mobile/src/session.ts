@@ -125,6 +125,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     const pending = event.type !== 'compositionend'
     if (pendingComposition === pending) return
     pendingComposition = pending
+    root.toggleAttribute('data-composing', pending)
     if (pending || !sourceInput(event)) notify()
   }
   root.addEventListener('input', sourceInput)
@@ -211,6 +212,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
       root.removeEventListener('compositionend', composition)
       source?.remove()
       editor.destroy()
+      root.removeAttribute('data-composing')
       root.removeAttribute('data-dark')
       for (const key of ['--paper', '--ink', '--accent']) root.style.removeProperty(key)
     },
