@@ -18,6 +18,29 @@ function position(text: string, at: number) {
   return { line: before.split('\n').length - 1, ch: at - before.lastIndexOf('\n') - 1 }
 }
 
+// setSelectionRange alone does not scroll a textarea. Measure the prefix
+// with the same wrapping rules without moving focus away from native search.
+function reveal(node: HTMLTextAreaElement, at: number) {
+  if (!at) {
+    node.scrollTop = 0
+    return
+  }
+  if (node.scrollHeight <= node.clientHeight) return
+  const probe = node.cloneNode(false) as HTMLTextAreaElement
+  Object.assign(probe.style, {
+    position: 'fixed', visibility: 'hidden', overflow: 'hidden',
+    width: node.clientWidth + 'px', height: '0', paddingBottom: '0',
+  })
+  probe.value = node.value.slice(0, at)
+  node.after(probe)
+  const bottom = probe.scrollHeight
+  probe.remove()
+  const line = parseFloat(getComputedStyle(node).lineHeight)
+  const margin = Math.min(line, node.clientHeight / 4)
+  if (bottom - line < node.scrollTop || bottom > node.scrollTop + node.clientHeight - margin)
+    node.scrollTop = bottom - (node.clientHeight + line) / 2
+}
+
 export function enterSource(editor: Muya, markdown: string, publish: () => void) {
   const saved = editor.getSelectionState()
   const caret = editor.getCursorOffset()
@@ -44,6 +67,7 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
   document.addEventListener('selectionchange', publish)
   node.focus({ preventScroll: true })
   node.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : 'forward')
+  reveal(node, focus)
 
   function remove() {
     document.removeEventListener('selectionchange', publish)
@@ -58,6 +82,10 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
     style,
     remove,
     selection: () => [node.selectionStart, node.selectionEnd, node.selectionDirection],
+    selectMatch(start: number, end: number) {
+      node.setSelectionRange(start, end)
+      reveal(node, end)
+    },
     toolbar: () => ({
       focused: document.activeElement === node,
       canUndo: document.queryCommandEnabled('undo'),

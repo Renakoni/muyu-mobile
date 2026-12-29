@@ -75,6 +75,26 @@ test('source search uses source syntax, replaces literal matches and can undo', 
   expect(result[4]).toMatchObject({ markdown: '# 甲\n\n# 乙' })
 })
 
+test('source search reveals wrapped text without taking focus and restores the previous scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 300 })
+  const markdown = '段首\n\n' + '一场春雨过后，河岸边又多了一排嫩绿的柳树。'.repeat(100) + '段尾'
+  const host = await open(page, markdown)
+  const hit = await host.evaluate(h => {
+    h.command('mode', { mode: 'source' })
+    h.command('blur')
+    const source = document.querySelector('textarea')!
+    source.scrollTop = 150
+    h.command('search', { query: '段尾' })
+    const bottom = source.scrollHeight - parseFloat(getComputedStyle(source).paddingBottom)
+    const visible = bottom <= source.scrollTop + source.clientHeight + 1
+    const selected = source.value.slice(source.selectionStart, source.selectionEnd)
+    const focused = document.activeElement === source
+    h.command('search', { query: '' })
+    return { visible, selected, focused, restored: source.scrollTop, revision: h.request('snapshot')!.revision }
+  })
+  expect(hit).toEqual({ visible: true, selected: '段尾', focused: false, restored: 150, revision: 0 })
+})
+
 test('outline IDs distinguish equal headings, reveal folded children and expire on deletion', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 440 })
   const host = await open(page, '# **春天**\n\n' + '正文\n\n'.repeat(25) + '## 春天\n\n尾段')
