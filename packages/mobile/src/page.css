@@ -1,6 +1,60 @@
 body {
   margin: 0;
-  background: #fff;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+#editor {
+  --paper: #fff;
+  --ink: #272829;
+  --accent: #235fa7;
+  --editor-bg-color: var(--paper);
+  --editor-color: var(--ink);
+  --editor-color-80: var(--ink);
+  --editor-color-50: #64686d;
+  --editor-color-30: #84888c;
+  --editor-color-10: #dedfe1;
+  --theme-color: var(--accent);
+  --link-color: var(--accent);
+  --code-block-color: var(--ink);
+  --hr-color: var(--editor-color-10);
+  --table-border-color: var(--editor-color-10);
+  --blockquote-text-color: var(--editor-color-50);
+  --blockquote-border-color: var(--editor-color-30);
+  background: var(--paper);
+  color: var(--ink);
+  caret-color: var(--accent);
+}
+
+#editor[data-dark] {
+  --paper: #191b1d;
+  --ink: #edeff2;
+  --accent: #90c4ff;
+  --editor-color-50: #bfc1c4;
+  --editor-color-30: #a5a8ab;
+  --editor-color-10: #53575c;
+  --editor-color-04: #303337;
+  --code-block-bg-color: #ffffff12;
+  --float-bg-color: var(--paper);
+  color-scheme: dark;
+}
+
+#editor[data-dark] .token {
+  color: #d4c5fa;
+}
+
+#editor[data-dark] .token:is(.string, .attr-value, .char, .inserted) {
+  color: #a5e4bd;
+  background: none;
+}
+
+#editor[data-dark] .token:is(.number, .constant, .deleted) {
+  color: #ffbba4;
+  background: none;
+}
+
+#editor[data-dark] .token:is(.comment, .punctuation) {
+  color: var(--editor-color-50);
 }
 
 #editor .mu-editor {
@@ -8,7 +62,88 @@ body {
   min-height: 100dvh;
 }
 
+#editor .mu-editor[hidden] {
+  display: none;
+}
+
+#editor > textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0;
+  padding: 1rem clamp(16px, 4.45vw, 48px) 25vh;
+  resize: none;
+  border: 0;
+  outline: none;
+  color: inherit;
+  background: var(--paper);
+  font-family: ui-monospace, monospace;
+  tab-size: 4;
+}
+
 #editor .mu-container {
-  padding: 1rem clamp(16px, 5vw, 48px) 30vh;
+  padding: 1rem clamp(16px, 4.45vw, 48px) 30vh;
+}
+
+#editor .mu-content {
   overflow-wrap: anywhere;
+}
+
+#editor :is(h1, h2, h3, h4, h5, h6) {
+  --heading-line: max(1.4, var(--mu-line-height, 1.6) - 0.15);
+  line-height: var(--heading-line);
+  color: var(--ink);
+  margin-block: 1em 0.45em;
+  padding-inline-end: 44px;
+}
+
+#editor :is(h1, h2, h3, h4, h5, h6) > .mu-content {
+  text-wrap: balance;
+}
+
+#editor .mu-container > :first-child {
+  margin-block-start: 0;
+}
+
+/* The native host has no desktop gutter or heading-link clipboard service. */
+#editor .mu-copy-header-link {
+  display: none;
+}
+
+#editor .mu-container .mu-fold-toggle {
+  left: auto;
+  inset-inline-end: 0;
+  width: 44px;
+  height: 44px;
+  color: var(--editor-color-50);
+  opacity: 1;
+  transform: translateY(calc(0.5em * var(--heading-line) - 22px));
+}
+
+#editor :is(a.mu-inline-rule, .mu-link) {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+
+#editor .mu-table {
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+#editor .mu-table-inner {
+  min-width: 100%;
+}
+
+#editor .mu-table-cell-content {
+  min-width: 3em;
+}
+
+#editor .mu-code-block,
+#editor .mu-math-preview {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
 }

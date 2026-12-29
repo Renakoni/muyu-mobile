@@ -2,7 +2,7 @@ import type { JSONOp, JSONOpComponent, JSONOpList } from 'ot-json1';
 import type Content from '../block/base/content';
 import type Format from '../block/base/format';
 import type { Muya } from '../muya';
-import type { TSelectionState } from '../selection/types';
+import type { IResolvedTextSelection, TSelectionState } from '../selection/types';
 import type { TState } from '../state/types';
 import type { Nullable } from '../types';
 import type { ICompletedTransaction, ITransactionOptions } from './transactions';
@@ -295,6 +295,7 @@ export class Editor {
     private _activeContentBlock: Nullable<Content> = null;
     private _inputSelection: Nullable<TSelectionState> | undefined;
     private _isComposing = false;
+    private _compositionOwner: Content | null = null;
 
     constructor(private _muya: Muya) {
         const state = _muya.options.json || _muya.options.markdown || '';
@@ -385,22 +386,26 @@ export class Editor {
         if (!selection)
             return;
 
-        const { anchor: { block, offset }, isCollapsed, isSelectionInSameBlock } = selection;
+        const { anchor: { block, offset }, isCollapsed } = selection;
         if (key === EVENT_KEYS.Backspace && (!isCollapsed || offset !== 0 || !block.previousContentInContext()))
             return;
         if (key === EVENT_KEYS.Delete && (!isCollapsed || offset !== block.text.length || !block.nextContentInContext()))
             return;
 
         event.preventDefault();
+        this.applyBlockKey(selection, key, inputType === 'insertLineBreak');
+    }
+
+    applyBlockKey(selection: IResolvedTextSelection, key: string, shiftKey: boolean) {
         this.transact(() => {
-            if (isSelectionInSameBlock)
-                this.activeContentBlock = block;
+            if (selection.isSelectionInSameBlock)
+                this.activeContentBlock = selection.anchor.block;
             else
                 this.clipboard.cutHandler();
             // Use the block's key semantics without dispatching another DOM event.
             this.activeContentBlock?.keydownHandler(new KeyboardEvent('keydown', {
                 key,
-                shiftKey: inputType === 'insertLineBreak',
+                shiftKey,
                 cancelable: true,
             }));
         });
@@ -478,6 +483,8 @@ export class Editor {
             fromEvent(domNode, 'compositionend'),
             fromEvent(domNode, 'compositionstart'),
         ).subscribe((event) => {
+            if (this._isComposing && event.type === 'input')
+                return;
             if (event.type === 'compositionstart') {
                 // An IME can start without a printable keydown. Its insertCompositionText
                 // is not cancelable, so collapse the range before it detaches whole blocks.
@@ -494,11 +501,22 @@ export class Editor {
                 ? this._inputSelection
                 : this.selection.getSelectionState();
             try {
-                this.transact(() => eventHandler(event), isTabKey(event) || isIndentShortcut(event), selection);
+                this.transact(() => {
+                    // A toolbar or selection handle can move the caret before the IME commits.
+                    if (event.type !== 'compositionend')
+                        return eventHandler(event);
+                    const owner = this._compositionOwner;
+                    if (owner && !this._muya.isReadOnly && this._muya.isBlockInDocument(owner))
+                        owner.composeHandler(event);
+                }, isTabKey(event) || isIndentShortcut(event), selection);
             }
             finally {
                 if (event.type === 'compositionend') {
                     this._isComposing = false;
+                    // The recorded post-commit selection may already point into another block.
+                    if (this._compositionOwner && !this._compositionOwner.getCursor())
+                        this.history.cutoff();
+                    this._compositionOwner = null;
                     this.history.trackCompositionCut(false);
                 }
                 if (consumesInput && !this._isComposing) {
@@ -528,8 +546,8 @@ export class Editor {
             case 'keyup':
                 block.keyupHandler(event);
                 break;
-            case 'compositionend':
             case 'compositionstart':
+                this._compositionOwner = block;
                 block.composeHandler(event);
                 break;
         }
@@ -739,6 +757,7 @@ export class Editor {
             this.selection.clear();
             this._inputSelection = undefined;
             this._isComposing = false;
+            this._compositionOwner = null;
             this.jsonState.setContent(content);
             this.scrollPage!.updateState(this.jsonState.getState());
             this.history.clear();

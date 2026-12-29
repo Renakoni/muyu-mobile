@@ -377,9 +377,9 @@ class Selection {
         const native = this._readNative();
         const cursorCoords = native ? getCursorCoords(direction === SelectionDirection.FORWARD) : null;
         const range = native ? document.getSelection()?.getRangeAt(0) : null;
-        const formats = includeFormats && isSelectionInSameBlock && typeof format.getFormatsInRange === 'function'
-            ? format.getFormatsInRange().formats
-            : [];
+        const formatting = includeFormats && isSelectionInSameBlock && typeof format.getFormatsInRange === 'function'
+            ? format.getFormatsInRange()
+            : null;
         return {
             ...state,
             context: {
@@ -390,7 +390,8 @@ class Selection {
                 isCollapsed,
                 isSelectionInSameBlock,
                 direction,
-                formats,
+                formats: formatting?.formats ?? [],
+                href: formatting?.href,
                 affiliation: buildSelectionAffiliation(anchorBlock, focusBlock),
                 cursorCoords,
                 selectionCoords: range?.getBoundingClientRect?.() ?? cursorCoords,
@@ -517,10 +518,10 @@ class Selection {
         return '';
     }
 
-    selectAll(): void {
+    selectAll(scope: 'context' | 'document' = 'context'): void {
         if (this.type === SelectionType.IMAGE)
             this.clear();
-        if (this._muya.isReadOnly) {
+        if (scope === 'document' || this._muya.isReadOnly) {
             this._table.clear();
             this._text.selectAllContent();
             this.syncTextSelection();

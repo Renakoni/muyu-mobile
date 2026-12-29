@@ -1,4 +1,14 @@
 import { Muya } from '@muyajs/core'
+import { CommandError, edit, selectionInfo, setStyle } from './commands'
+import { externalLink, imagePort } from './media'
+import { createSearch } from './search'
+import { enterSource } from './source'
+
+export const commands = [
+  'focus', 'blur', 'undo', 'redo', 'state', 'selectAll', 'insertText', 'softBreak',
+  'format', 'paragraph', 'table', 'style', 'mode', 'search', 'find', 'replace', 'outline', 'jump',
+  'export', 'link', 'image', 'reloadImages',
+]
 
 export interface EditorState {
   revision: number
@@ -9,14 +19,18 @@ export interface Snapshot extends EditorState {
   markdown: string
 }
 
-export function openEditor(root: HTMLElement, markdown: string, changed: (state: EditorState) => void) {
+export function openEditor(root: HTMLElement, markdown: string, changed: (state: EditorState) => void,
+  emit?: (type: string, fields: object) => void, imageBase?: string) {
   // Muya replaces its target. Keep the host's mount point stable across sessions.
   const target = document.createElement('div')
   root.replaceChildren(target)
+  const images = imagePort(imageBase)
   const editor = new Muya(target, {
-    markdown,
+    markdown: markdown.replace(/\r\n?/g, '\n'),
+    resolveImageSrc: images.resolve,
     disableHtml: true,
     footnote: true,
+    highlightSyntax: true,
     hideQuickInsertHint: true,
     wrapCodeBlocks: true,
   })
@@ -28,19 +42,82 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   }
 
   let revision = 0
+  // Unedited input may contain noncanonical tables, line endings or no final newline.
+  let cachedMarkdown: string | undefined = markdown
+  let source: ReturnType<typeof enterSource> | undefined
+  const search = createSearch(editor)
+  const mode = () => source ? 'source' : editor.isReadOnly ? 'read' : 'edit'
+  const content = () => cachedMarkdown ??= editor.getMarkdown()
   let pendingComposition = false
   let disposed = false
+  const preview = (url: string) => {
+    const src = images.original(url)
+    if (src && !disposed && !source) emit?.('image', { src })
+  }
+  editor.on('preview-image', ({ data }) => preview(data))
+  editor.on('format-click', ({ formatType, data }) => {
+    if (disposed || source) return
+    if (formatType === 'link' && data?.href && externalLink(data.href)) emit?.('link', { href: data.href })
+    if (formatType === 'image') preview(data)
+  })
   const state = (): EditorState => ({ revision, pendingComposition })
+  let selectionToken = 0
+  let lastSelection = ''
+  const token = () => {
+    const key = JSON.stringify([revision, pendingComposition, mode(), source?.selection() ?? editor.getSelectionState()])
+    if (key !== lastSelection) {
+      lastSelection = key
+      selectionToken++
+    }
+    return selectionToken
+  }
+  const toolbar = () => ({
+    ...state(),
+    mode: mode(),
+    selectionToken: token(),
+    ...(source?.toolbar() ?? {
+      focused: editor.hasFocus(),
+      canUndo: editor.canUndo,
+      canRedo: editor.canRedo,
+      ...selectionInfo(editor),
+    }),
+  })
+  let scheduled = false
+  const publish = () => {
+    if (!emit || scheduled || disposed) return
+    scheduled = true
+    // A hidden web view may never receive a paint between two host requests.
+    queueMicrotask(() => {
+      scheduled = false
+      if (!disposed && !pendingComposition) emit('state', toolbar())
+    })
+  }
+  editor.on('selection-change', publish)
+  editor.on('focus', publish)
+  editor.on('blur', publish)
+  publish()
   const notify = () => {
+    publish()
     // Let the current DOM event and Muya transaction finish before calling the host.
     queueMicrotask(() => { if (!disposed) changed(state()) })
   }
   editor.on('json-change', ({ op }) => {
-    if (op !== null) {
+    // Returning from source reflects changes already counted by its input events.
+    if (!source && op !== null) {
+      cachedMarkdown = undefined
       revision++
       notify()
     }
   })
+  const sourceInput = (event: Event) => {
+    if (!source || event.target !== source.node || pendingComposition) return
+    const next = source.markdown()
+    if (cachedMarkdown === next) return
+    cachedMarkdown = next
+    revision++
+    notify()
+    return true
+  }
   const composition = (event: Event) => {
     // An IME can remove the selected range before dispatching compositionstart.
     if (event.type === 'beforeinput' && (!(event instanceof InputEvent)
@@ -48,30 +125,96 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     const pending = event.type !== 'compositionend'
     if (pendingComposition === pending) return
     pendingComposition = pending
-    notify()
+    root.toggleAttribute('data-composing', pending)
+    if (pending || !sourceInput(event)) notify()
   }
-  editor.domNode.addEventListener('beforeinput', composition, true)
-  editor.domNode.addEventListener('compositionstart', composition, true)
+  root.addEventListener('input', sourceInput)
+  root.addEventListener('beforeinput', composition, true)
+  root.addEventListener('compositionstart', composition, true)
   // Muya registers its commit handler during init. Report completion only after it runs.
-  editor.domNode.addEventListener('compositionend', composition)
+  root.addEventListener('compositionend', composition)
+
+  function changeMode(next: unknown) {
+    if (next !== 'edit' && next !== 'read' && next !== 'source') throw new CommandError('INVALID_ARGUMENT')
+    if (mode() === next) return
+    search.clear(revision, source)
+    lastSelection = ''
+    if (next === 'source') {
+      source = enterSource(editor, content(), publish)
+    } else if (source) {
+      source.leave(next === 'read')
+      source = undefined
+    } else {
+      if (next === 'read') editor.blur(true, true)
+      editor.setReadOnly(next === 'read')
+    }
+  }
 
   return {
     state,
     snapshot(): Snapshot {
       editor.flush()
-      return { ...state(), markdown: editor.getMarkdown() }
+      return { ...state(), markdown: content() }
     },
-    command(name: 'focus' | 'undo' | 'redo') {
+    command(name: string, args: Record<string, unknown> = {}) {
+      if (name === 'style') {
+        setStyle(root, editor, args)
+        return source?.style()
+      }
+      if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')
       editor.flush()
-      editor[name]()
+      if (args.selectionToken !== undefined && args.selectionToken !== token())
+        throw new CommandError('STALE_SELECTION')
+      if (name === 'state') return toolbar()
+      if (name === 'reloadImages') return editor.invalidateImageCache()
+      if (name === 'export') {
+        if (args.revision !== revision) throw new CommandError('STALE_REVISION')
+        if (args.print !== undefined && typeof args.print !== 'boolean') throw new CommandError('INVALID_ARGUMENT')
+        const snapshot = { ...state(), markdown: content() }
+        const print = args.print
+        return import('./export').then(async ({ exportDocument }) => {
+          const result = await exportDocument(snapshot, print)
+          if (!disposed) editor.flush()
+          if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')
+          if (snapshot.revision !== revision) throw new CommandError('STALE_REVISION')
+          return result
+        })
+      }
+      if (name === 'search' || name === 'find' || name === 'replace') {
+        const result = search.run(name, args, revision, source)
+        publish()
+        return result
+      }
+      if (!source && name === 'outline') {
+        return { items: editor.getTOC().map(({ slug, lvl, content }) => ({ id: slug, level: lvl, text: content })) }
+      }
+      if (!source && name === 'jump') {
+        if (typeof args.id !== 'string') throw new CommandError('INVALID_ARGUMENT')
+        if (!editor.revealHeading(args.id)) throw new CommandError('HEADING_NOT_FOUND')
+        return
+      }
+      if (name === 'mode') changeMode(args.mode)
+      else if (source) source.command(name, args)
+      else if (name === 'blur') editor.blur()
+      else {
+        if (editor.isReadOnly && name !== 'selectAll' && name !== 'focus') throw new CommandError('READ_ONLY')
+        if (!editor.hasFocus() || !editor.getSelectionState()) editor.focus()
+        if (name !== 'focus') edit(editor, name, args)
+      }
+      publish()
     },
     destroy() {
       if (disposed) return
       disposed = true
-      editor.domNode.removeEventListener('beforeinput', composition, true)
-      editor.domNode.removeEventListener('compositionstart', composition, true)
-      editor.domNode.removeEventListener('compositionend', composition)
+      root.removeEventListener('input', sourceInput)
+      root.removeEventListener('beforeinput', composition, true)
+      root.removeEventListener('compositionstart', composition, true)
+      root.removeEventListener('compositionend', composition)
+      source?.remove()
       editor.destroy()
+      root.removeAttribute('data-composing')
+      root.removeAttribute('data-dark')
+      for (const key of ['--paper', '--ink', '--accent']) root.style.removeProperty(key)
     },
   }
 }

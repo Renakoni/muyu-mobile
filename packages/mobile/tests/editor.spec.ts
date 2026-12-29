@@ -1,53 +1,24 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
-
-const bundle = resolve('../../dist/editor')
-const { assets } = JSON.parse(readFileSync(resolve(bundle, 'manifest.json'), 'utf8'))
-const origin = 'https://editor.test'
-
-// A native asset loader only serves packaged files. Never fetch a missing asset.
-test.beforeEach(async ({ page }) => {
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url())
-    const file = url.pathname.slice(1)
-    if (url.origin !== origin || !Object.hasOwn(assets, file)) {
-      throw new Error('Request outside the offline bundle: ' + url.href)
-    }
-    return route.fulfill({ path: resolve(bundle, file) })
-  })
-})
-
-async function connect(page: Page) {
-  return page.evaluateHandle(() => {
-    const messages: Record<string, unknown>[] = []
-    let receive: ((raw: string) => void) | undefined
-    window.muyu!.mount({
-      send: raw => messages.push(JSON.parse(raw)),
-      listen(listener) {
-        receive = listener
-        return () => { receive = undefined }
-      },
-    })
-    const { protocol, instanceId } = messages[0]
-    let requestId = 0
-    return {
-      instanceId,
-      connected: () => Boolean(receive),
-      firstSettledChange: () => messages.find(m => m.type === 'changed' && !m.pendingComposition),
-      request(type: string, fields = {}) {
-        const count = messages.length
-        receive!(JSON.stringify({ protocol, instanceId, requestId: ++requestId, type, ...fields }))
-        return messages.length > count ? messages.at(-1) : undefined
-      },
-    }
-  })
-}
+import { expect, type Page } from '@playwright/test'
+import { connect, open, origin, test } from './host'
 
 test('the packaged editor loads and renders the same offline sample', async ({ page }) => {
   await page.goto(origin + '/index.html?demo')
   await expect(page.getByRole('textbox')).toContainText('雨后散步')
   await expect(page.getByRole('textbox')).toContainText('下一段')
+})
+
+test('untouched text is handed off verbatim, and close needs a settled snapshot', async ({ page }) => {
+  const markdown = '标题\r\n===\r\n\r\n|甲|乙|\r\n|-|-|\r\n|春|夏|'
+  const host = await open(page, markdown)
+  const early = await host.evaluate(h => h.request('close', { revision: 0 }))
+  expect(early).toMatchObject({ code: 'STALE_REVISION' })
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown, revision: 0 })
+  expect(await host.evaluate(h => h.request('close', { revision: 0 }))).toMatchObject({ type: 'result' })
+  const next = await connect(page)
+  expect(await next.evaluate(h => {
+    h.request('open', { markdown: '' })
+    return h.request('snapshot')
+  })).toMatchObject({ markdown: '', revision: 0 })
 })
 
 function readCaret(page: Page) {
@@ -59,6 +30,43 @@ function readCaret(page: Page) {
     return { text: node.textContent, top: rect.top, visible, spaceBelow: window.innerHeight - rect.bottom }
   })
 }
+
+test('a late keyboard scroll is corrected unless the user takes over scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 609 })
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '窗边的春天\n\n'.repeat(30) })
+    h.command('focus')
+  })
+  await page.evaluate(() => document.fonts.ready)
+  const paragraph = page.locator('p').nth(10)
+  await paragraph.click()
+  await expect.poll(async () => (await readCaret(page)).top).toBeGreaterThan(334)
+  for (const manual of [false, true]) {
+    const height = manual ? 286 : 334
+    await page.evaluate(manual => {
+      const target = window.visualViewport ?? window
+      target.addEventListener('resize', () => {
+        window.setTimeout(() => {
+          // A WebView may adjust scroll again after its last viewport resize.
+          if (manual) document.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+          window.scrollBy(0, -80)
+          document.body.dataset.displaced = String(manual)
+        }, 90)
+      }, { once: true })
+    }, manual)
+    await page.setViewportSize({ width: 360, height })
+    await expect(page.locator('body')).toHaveAttribute('data-displaced', String(manual))
+    if (manual) {
+      // Wait beyond the final correction, which must have been cancelled.
+      await page.waitForTimeout(240)
+      expect((await readCaret(page)).visible).toBe(false)
+    } else {
+      await expect.poll(async () => (await readCaret(page)).spaceBelow).toBeGreaterThan(15)
+    }
+  }
+})
 
 test('a shrinking viewport reveals the caret before the next keystroke', async ({ page }) => {
   await page.goto(origin + '/index.html')
@@ -153,7 +161,8 @@ test('composition blocks handoff until the committed text is available', async (
   if (ime) await ime.send('Input.insertText', { text: '好' })
   else await editor.dispatchEvent('compositionend')
   const saved = await host.evaluate(h => h.request('snapshot'))
-  expect(saved).toMatchObject({ markdown: ime ? '输入好\n' : '输入\n', pendingComposition: false })
+  // WebKit's synthetic cancellation leaves revision zero, including the original line ending.
+  expect(saved).toMatchObject({ markdown: ime ? '输入好\n' : '输入', pendingComposition: false })
   expect(await host.evaluate(h => h.firstSettledChange())).toMatchObject({ revision: saved!.revision })
 })
 
@@ -200,4 +209,54 @@ test('cross-block IME replacement protects the range from early handoff', async 
   await host.evaluate(h => h.request('command', { command: 'undo' }))
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: original })
   expect(await page.evaluate(() => getSelection()!.toString())).toBe('乙丙\n\n丁')
+})
+
+test('an IME commit belongs to its original paragraph after the caret moves', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '原文\n\n下段\n' })
+    h.request('command', { command: 'focus' })
+  })
+  await page.keyboard.press('End')
+  const editor = page.getByRole('textbox')
+  await editor.dispatchEvent('compositionstart')
+  await editor.evaluate(root => {
+    const [first, second] = root.querySelectorAll('p .mu-content')
+    first.textContent = '原文中文'
+    getSelection()!.collapse(document.createTreeWalker(second, NodeFilter.SHOW_TEXT).nextNode(), 1)
+  })
+  await editor.dispatchEvent('compositionend', { data: '中文' })
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({
+    markdown: '原文中文\n\n下段\n', pendingComposition: false,
+  })
+  await page.keyboard.insertText('一')
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文中文\n\n下一段\n' })
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文中文\n\n下段\n' })
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文\n\n下段\n' })
+})
+
+test('an IME can replace the placeholder in an empty table cell', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '|     | 乙  |\n| --- | --- |\n| 丙  | 丁  |\n' })
+    h.request('command', { command: 'focus' })
+  })
+  const initial = await host.evaluate(h => h.request('snapshot'))
+  const editor = page.getByRole('textbox')
+  await editor.dispatchEvent('compositionstart')
+  await editor.evaluate(root => {
+    const cell = root.querySelector('.mu-table-cell-content')!
+    cell.textContent = '甲🌱'
+    getSelection()!.collapse(cell.firstChild, 3)
+  })
+  await editor.dispatchEvent('compositionend', { data: '甲🌱' })
+  const saved = await host.evaluate(h => h.request('snapshot'))
+  expect(saved!.markdown).toContain('甲🌱')
+  expect(saved!.markdown).not.toContain('\u200B')
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect((await host.evaluate(h => h.request('snapshot')))!.markdown).toBe(initial!.markdown)
 })

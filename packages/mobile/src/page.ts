@@ -20,6 +20,8 @@ let previousHeight = viewportHeight()
 function revealCaret() {
   const selection = getSelection()
   if (!selection?.isCollapsed || !selection.rangeCount || !root.contains(selection.focusNode)
+    || !(document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable)
+    || root.hasAttribute('data-composing')
     || !root.contains(document.activeElement) || (viewport && viewport.scale !== 1)) return
   const node = selection.focusNode
   // A collapsed range in an empty paragraph has no box. The empty line does.
@@ -35,12 +37,33 @@ function revealCaret() {
 }
 
 const resizeTarget = viewport ?? window
+let frame = 0
+let settled = 0
+function cancelReveal() {
+  cancelAnimationFrame(frame)
+  clearTimeout(settled)
+  settled = 0
+}
+
+// Some web views scroll again after the final IME resize. Respect a gesture
+// or a focus change, but do not treat the browser's own scroll as a gesture.
+for (const type of ['pointerdown', 'touchmove', 'wheel', 'focusout']) {
+  document.addEventListener(type, cancelReveal, { capture: true, passive: true })
+}
 resizeTarget.addEventListener('resize', () => {
   const height = viewportHeight()
-  if (height < previousHeight) requestAnimationFrame(revealCaret)
+  if (height < previousHeight || settled) {
+    cancelReveal()
+    frame = requestAnimationFrame(revealCaret)
+    settled = window.setTimeout(() => {
+      settled = 0
+      revealCaret()
+    }, 180)
+  }
   previousHeight = height
 })
 document.addEventListener('selectionchange', revealCaret)
+root.addEventListener('compositionend', () => requestAnimationFrame(revealCaret))
 
 if (window.top === window) {
   if (new URLSearchParams(location.search).has('demo')) {

@@ -12,11 +12,14 @@ import type { IMuyaOptions, Nullable } from './types';
 import Format from './block/base/format';
 import { canTurnInto, insertBlockBelowByLabel, insertFrontMatterAtStart, replaceBlockByLabel } from './block/blockTransforms';
 import { getHeadingFoldState, revealBlock, setHeadingFoldState } from './block/folding';
+import TableBodyCell from './block/gfm/table/cell';
 import { canConvertGithubAlert, convertGithubAlert } from './block/githubAlerts';
 import { ScrollPage } from './block/scrollPage';
+import { cutSelection, insertTextAtCursor, removeWholeTable } from './clipboard/cut';
 import emptyStates from './config/emptyStates';
 import {
     CLASS_NAMES,
+    EVENT_KEYS,
     MUYA_DEFAULT_OPTIONS,
     URL_REG,
 } from './config/index';
@@ -34,6 +37,7 @@ import {
 } from './selection/offsetCursor';
 import { createTextSelectionState } from './selection/state';
 import { SelectionType } from './selection/types';
+import { stableSlug } from './state/getTOC';
 import { atxHeadingBody, atxHeadingBodyRange } from './state/headings';
 import { isAnyListState, isAtxHeadingState, isCodeBlockState, isSetextHeadingState, markdownListMarker } from './state/types';
 import { ChangeSource } from './types';
@@ -192,6 +196,7 @@ export class Muya {
     setReadOnly(readOnly: boolean) {
         if (readOnly === this.isReadOnly)
             return;
+        this._cancelReadingLink();
         this.flush();
         const selection = this.domNode.contains(this.domNode.ownerDocument.activeElement) ? this.getSelectionState() : null;
         this.editor.activeContentBlock = null;
@@ -312,6 +317,23 @@ export class Muya {
         return this.editor.jsonState.getTOC();
     }
 
+    /** Resolve a live outline ID without moving the editing selection. */
+    revealHeading(slug: string): boolean {
+        const page = this.editor.scrollPage;
+        if (!page)
+            return false;
+        for (const block of page.children.iterator()) {
+            if (block.blockName !== 'atx-heading' && block.blockName !== 'setext-heading')
+                continue;
+            if (block.isParent() && stableSlug(block) === slug && block.domNode) {
+                revealBlock(block);
+                block.domNode.scrollIntoView({ block: 'start' });
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Capture transient section folds before switching documents. */
     getHeadingFoldState(): IHeadingFoldState[] {
         return this.editor.scrollPage ? getHeadingFoldState(this.editor.scrollPage) : [];
@@ -321,6 +343,14 @@ export class Muya {
     setHeadingFoldState(state: IHeadingFoldState[]): void {
         if (this.editor.scrollPage)
             setHeadingFoldState(this.editor.scrollPage, state);
+    }
+
+    get canUndo() {
+        return this.canMutate && this.editor.history.canUndo();
+    }
+
+    get canRedo() {
+        return this.canMutate && this.editor.history.canRedo();
     }
 
     undo() {
@@ -492,8 +522,28 @@ export class Muya {
         this.options.focusMode = focusMode;
     }
 
-    selectAll() {
-        this.editor.selection.selectAll();
+    selectAll(scope: 'context' | 'document' = 'context') {
+        this.editor.selection.selectAll(scope);
+    }
+
+    insertText(text: string) {
+        const selection = this.editor.selection.getTextSelection();
+        if (!this.canMutate || !selection)
+            return false;
+        this.transact(() => {
+            if (!selection.isSelectionInSameBlock)
+                cutSelection(this.editor.clipboard);
+            insertTextAtCursor(this.editor.clipboard, text);
+        });
+        return true;
+    }
+
+    insertLineBreak() {
+        const selection = this.editor.selection.getTextSelection();
+        if (!this.canMutate || !selection)
+            return false;
+        this.transact(() => this.editor.applyBlockKey(selection, EVENT_KEYS.Enter, true));
+        return true;
     }
 
     format(type: string) {
@@ -705,6 +755,7 @@ export class Muya {
      * bar do not linger after the editor is blurred.
      */
     blur(isRemoveAllRange = false, unSelect = false) {
+        this._cancelReadingLink();
         if (isRemoveAllRange)
             document.getSelection()?.removeAllRanges();
 
@@ -1091,6 +1142,59 @@ export class Muya {
         newTable.firstContentInDescendant()?.setCursor(0, 0, true);
     }
 
+    /** Edit the cell at the focus end without exposing a live table to the host. */
+    updateTable(action: string): boolean {
+        if (!this.canMutate)
+            return false;
+        const selection = this.getSelection();
+        const cell = selection?.kind === SelectionType.TABLE
+            ? selection.context.focusCell
+            : selection?.kind === SelectionType.TEXT ? selection.context.focusBlock.parent : null;
+        if (!(cell instanceof TableBodyCell))
+            return false;
+        const { table } = cell;
+        let { rowOffset: row, columnOffset: column } = cell;
+        return this.transact(() => {
+            if (action === 'deleteTable' || (action === 'deleteRow' && table.rowCount === 1)
+                || (action === 'deleteColumn' && table.columnCount === 1)) {
+                removeWholeTable(this.editor.clipboard, table);
+                return true;
+            }
+            switch (action) {
+                case 'rowAbove':
+                case 'rowBelow':
+                    if (action === 'rowBelow')
+                        row++;
+                    table.insertRow(row);
+                    break;
+                case 'columnLeft':
+                case 'columnRight':
+                    if (action === 'columnRight')
+                        column++;
+                    table.insertColumn(column);
+                    break;
+                case 'deleteRow':
+                    table.removeRow(row);
+                    row = Math.min(row, table.rowCount - 1);
+                    break;
+                case 'deleteColumn':
+                    table.removeColumn(column);
+                    column = Math.min(column, table.columnCount - 1);
+                    break;
+                case 'alignLeft':
+                case 'alignRight':
+                case 'alignCenter':
+                case 'alignNone':
+                    table.alignColumn(column, action.slice(5).toLowerCase());
+                    return true;
+                default:
+                    return false;
+            }
+            table.cellAt(row, column)?.firstContentInDescendant()?.setCursor(0, 0, true);
+            return true;
+        });
+    }
+
     /**
      * Insert an inline image in a formattable block; no-op elsewhere.
      * Selected text takes precedence over `alt`; otherwise an empty alt uses the file name.
@@ -1125,24 +1229,16 @@ export class Muya {
      * Restore a source-mode line/ch cursor without changing the document or
      * undo history. Returns false when the cursor cannot be resolved.
      */
-    setCursorByOffset(indexCursor: IIndexCursor): boolean {
+    setCursorByOffset(indexCursor: IIndexCursor, source?: string): boolean {
         const { scrollPage } = this.editor;
         if (!scrollPage)
             return false;
 
-        const cleanMarkdown = this.getMarkdown();
-        const sentinelMarkdown = injectSentinels(cleanMarkdown, indexCursor);
+        const sentinelMarkdown = injectSentinels(source ?? this.getMarkdown(), indexCursor);
         if (sentinelMarkdown == null)
             return false;
 
-        // The tree has no source-line map; a synchronous sentinel rebuild resolves it
-        // without an intermediate paint. setContent clears history, so preserve it here.
-        const savedHistory = this.getHistory();
-
-        this.editor.setContent(sentinelMarkdown);
-        const cursor = resolveSentinelCursor(this.editor.scrollPage!);
-        this.editor.setContent(cleanMarkdown);
-        this.setHistory(savedHistory);
+        const cursor = resolveSentinelCursor(this.editor.jsonState.markdownToState(sentinelMarkdown));
 
         if (!cursor)
             return false;

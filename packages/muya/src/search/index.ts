@@ -5,7 +5,7 @@ import type { Muya } from '../muya';
 import type { IAnchorFocusInfo, ISelectionEndpoint, TSelectionState } from '../selection/types';
 import type { IMatch, IReplaceOption, ISearchOption } from './types';
 import { unfoldAllSections } from '../block/folding';
-import { DEFAULT_SEARCH_OPTIONS } from '../config';
+import { CLASS_NAMES, DEFAULT_SEARCH_OPTIONS } from '../config';
 import { comparePaths, contentPath, resolveContent, resolveEndpoint } from '../selection/state';
 import { SelectionDirection, SelectionType } from '../selection/types';
 import { buildRegexValue } from '../utils/search';
@@ -373,6 +373,15 @@ export class Search {
 
     search(query: string, opts: ISearchOption = {}) {
         return this._runSearch(query, opts);
+    }
+
+    revealMatch(): void {
+        const target = this.matches[this.index]?.block.domNode;
+        if (!target)
+            return;
+        const mark = target.querySelector(`.${CLASS_NAMES.MU_HIGHLIGHT}`) ?? target;
+        this._muya.revealElement(mark);
+        mark.scrollIntoView({ block: 'center', inline: 'nearest' });
     }
 
     private _runSearch(query: string, opts: ISearchOption, retain?: IMatch) {

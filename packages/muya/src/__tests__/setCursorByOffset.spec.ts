@@ -40,6 +40,21 @@ function bootMuya(markdown: string): Muya {
 }
 
 describe('muya.setCursorByOffset() (PG2)', () => {
+    it('resolves the actual source without rebuilding the view or invalidating heading IDs', () => {
+        const source = '# Title\n> nested\n\n- item\n';
+        const muya = bootMuya(source);
+        const first = muya.editor.scrollPage!.firstContentInDescendant();
+        const [heading] = muya.getTOC();
+        const caret = { line: 1, ch: 5 };
+        expect(muya.setCursorByOffset({ anchor: caret, focus: caret }, source)).toBe(true);
+        const selection = muya.editor.selection.getTextSelection()!;
+        expect(selection.anchor.block.text).toBe('nested');
+        expect(selection.anchor.offset).toBe(3);
+        expect(muya.editor.scrollPage!.firstContentInDescendant()).toBe(first);
+        expect(muya.getTOC()[0]!.slug).toBe(heading!.slug);
+        expect(muya.canUndo).toBe(false);
+    });
+
     it('PG2: maps a source-mode {line, ch} cursor onto the matching paragraph block', async () => {
         const muya = bootMuya('first para\n\nsecond para\n\nthird para here\n');
         // Line 4 = "third para here" (lines: 0 first, 1 blank, 2 second, 3 blank, 4 third).
@@ -87,8 +102,7 @@ describe('muya.setCursorByOffset() (PG2)', () => {
             focus: { line: 0, ch: 5 },
         });
         expect(sentinelMarkdown).not.toBeNull();
-        muya.editor.setContent(sentinelMarkdown!);
-        const cursor = resolveSentinelCursor(muya.editor.scrollPage!);
+        const cursor = resolveSentinelCursor(muya.editor.jsonState.markdownToState(sentinelMarkdown!));
         expect(cursor).not.toBeNull();
         expect(cursor!.anchor!.offset).toBe(0);
         expect(cursor!.focus!.offset).toBe(5);

@@ -66,6 +66,17 @@ describe('paragraph-final whitespace (#5995)', () => {
 });
 
 describe('bare autolink recognition (#5996)', () => {
+    it('keeps CJK punctuation, newlines and adjacent parenthesized URLs outside link targets', () => {
+        const source = '资料：（https://a.test/指南），https://b.test。\n'
+            + '(https://c.test/wiki/A_(B))(https://d.test/y)\twww.e.test/path\n'
+            + 'user@chat prefixedhttps://f.test';
+        const tokens = parse(source);
+        expect(tokens.filter(t => t.type === 'auto_link_extension').map(t => t.raw)).toEqual([
+            'https://a.test/指南', 'https://b.test', 'https://c.test/wiki/A_(B)', 'https://d.test/y', 'www.e.test/path',
+        ]);
+        expect(generator(tokens)).toBe(source);
+    });
+
     it.each([
         ['Visit www.commonmark.org.', 'www.commonmark.org', 'www'],
         ['ftp://foo.bar.baz.', 'ftp://foo.bar.baz', 'url'],

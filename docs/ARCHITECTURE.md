@@ -85,7 +85,7 @@ declare function mount(root: HTMLElement, port: HostPort): () => void
 | 请求的 `type` | 附加字段 | 页面行为 |
 | --- | --- | --- |
 | `open` | `markdown` 字符串 | 每次挂载只打开一份文稿 |
-| `command` | `command` 为 `focus`、`undo` 或 `redo` | 在活动编辑器执行命令 |
+| `command` | 从 `ready.commands` 获取可用命令，参数与 `command` 同层 | 在活动会话执行[编辑、模式、搜索、大纲、图片和导出操作](PROTOCOL.md#工具栏)，按请求号匹配响应 |
 | `snapshot` | 无 | 取得完整 `markdown`、`revision` 和 `pendingComposition` |
 | `close` | 宿主已接收快照的 `revision` | 组合中或修订过期时拒绝关闭，成功后释放监听和实例 |
 

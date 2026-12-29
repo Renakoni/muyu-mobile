@@ -1,7 +1,6 @@
 import type { Muya } from '../muya';
 import type { IMuyaOptions } from '../types';
 import githubMarkdownCss from 'github-markdown-css/github-markdown-light.css?inline';
-import katexCss from 'katex/dist/katex.css?inline';
 import prismCss from 'prismjs/themes/prism.css?inline';
 import exportStyle from '../assets/styles/exportStyle.css?inline';
 import { EXPORT_DOMPURIFY_CONFIG } from '../config';
@@ -273,7 +272,7 @@ export class MarkdownToHtml {
     /** Return the document and heading metadata from the same render pass. */
     async generateWithHeadings(options: IHtmlExportOptions = {}): Promise<IHtmlExport> {
         const { html, headings } = await this.renderHtmlWithHeadings();
-        const { embedExportFonts } = await import('../utils/embedExportFonts');
+        const { embeddedMathCss, embedExportFonts } = await import('../utils/embedExportFonts');
 
         const { title = '', extraCSS = '', inlineStyles = true, dir } = options;
 
@@ -292,7 +291,7 @@ export class MarkdownToHtml {
 
         let baseStyles: string;
         if (inlineStyles) {
-            baseStyles = [githubMarkdownCss, embedExportFonts(katexCss), prismCss]
+            baseStyles = [githubMarkdownCss, embeddedMathCss(), prismCss]
                 .map(css => `  <style>${css}</style>`)
                 .join('\n');
         }

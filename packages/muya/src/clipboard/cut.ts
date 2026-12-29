@@ -270,15 +270,19 @@ function selectedTableCells(
     return { table, cells };
 }
 
-function removeWholeTable(clipboard: Clipboard, table: Table): void {
+export function removeWholeTable(clipboard: Clipboard, table: Table): void {
     clipboard.selection.table.clear();
+    // A nested table may also be the only child of a list item or a quote.
+    if (!table.prev && !table.next) {
+        const empty = ScrollPage.loadBlock('paragraph').create(clipboard.muya, { name: 'paragraph', text: '' });
+        table.replaceWith(empty);
+        empty.firstContentInDescendant()?.setCursor(0, 0, true);
+        return;
+    }
     const outsideContent
         = table.nextContentInContext() ?? table.previousContentInContext();
     table.remove();
-    if (clipboard.scrollPage?.length() === 0)
-        resetToEmptyParagraph(clipboard);
-    else
-        outsideContent?.setCursor(0, 0, true);
+    outsideContent?.setCursor(0, 0, true);
 }
 
 // Delete fully selected rows, columns or tables only after their cells are empty.
@@ -353,11 +357,12 @@ function replaceRange(block: Content, start: number, end: number, text: string):
 }
 
 export function insertTextAtCursor(clipboard: Clipboard, text: string): void {
-    const { anchor, isCollapsed } = clipboard.selection.getTextSelection() ?? {};
-    if (anchor == null || !isCollapsed)
+    const selection = clipboard.selection.getTextSelection();
+    if (!selection?.isSelectionInSameBlock)
         return;
 
-    replaceRange(anchor.block, anchor.offset, anchor.offset, text);
+    const { anchor, focus } = selection;
+    replaceRange(anchor.block, Math.min(anchor.offset, focus.offset), Math.max(anchor.offset, focus.offset), text);
 }
 
 export function cutSelection(clipboard: Clipboard): void {

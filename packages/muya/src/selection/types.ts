@@ -111,6 +111,7 @@ export interface ITextSelectionContext extends ISelectionContext {
     readonly isSelectionInSameBlock: boolean;
     readonly direction: SelectionDirection;
     readonly formats: readonly Token[];
+    readonly href?: string;
 }
 
 export interface IImageSelectionContext extends ISelectionContext {

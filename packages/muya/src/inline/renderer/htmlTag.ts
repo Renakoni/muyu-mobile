@@ -41,10 +41,10 @@ function buildRawHtmlTag(
         Object.assign(data.attrs, { spellcheck: 'false' });
 
     // Not in the selector: its parser truncates an id at `.`, `/` or a space (#5419).
-    if (attrs.id)
+    if (!renderer.environment.disableHtml && attrs.id)
         data.attrs.id = attrs.id;
 
-    if (attrs.class && /\S/.test(attrs.class)) {
+    if (!renderer.environment.disableHtml && attrs.class && /\S/.test(attrs.class)) {
         const classNames = attrs.class.split(/\s+/);
 
         for (const className of classNames)
@@ -52,6 +52,8 @@ function buildRawHtmlTag(
     }
 
     for (const attr of Object.keys(attrs)) {
+        if (renderer.environment.disableHtml && !['href', 'title', 'dir', 'lang'].includes(attr))
+            continue;
         if (attr !== 'id' && attr !== 'class') {
             const attrData = attrs[attr];
             if (attrData && isValidAttribute(tag, attr, attrData))
@@ -118,7 +120,8 @@ export default function htmlTag(
         ? this.highlight(h, block, end - closeTag.length, end, token)
         : '';
 
-    if (isLiteralHtml(token)) {
+    if (isLiteralHtml(token) || (this.environment.disableHtml
+        && !/^(?:a|abbr|b|br|cite|code|del|em|i|img|ins|kbd|mark|ruby|rt|s|samp|small|span|strong|sub|sup|u)$/.test(tag))) {
         return [h(`span.${CLASS_NAMES.MU_HTML_TAG}`, this.highlight(h, block, start, end, token))];
     }
 

@@ -30,6 +30,8 @@ class InlineEngine {
             return {
                 root: muya.domNode,
                 readOnly: muya.isReadOnly,
+                disableHtml: muya.options.disableHtml,
+                resolveImageSrc: muya.options.resolveImageSrc,
                 softNewlineAsSpace: muya.options.softNewlineAsSpace,
                 references: this.labels,
                 selectedImage: selected ? { block: selected.block, range: { ...selected.imageInfo.token.range } } : null,

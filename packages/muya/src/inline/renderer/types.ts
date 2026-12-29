@@ -34,6 +34,8 @@ export interface IInlineCursor {
 export interface IInlineEnvironment {
     readonly root: HTMLElement;
     readonly readOnly: boolean;
+    readonly disableHtml?: boolean;
+    readonly resolveImageSrc?: (src: string) => string | null;
     readonly softNewlineAsSpace: boolean;
     readonly references: Labels;
     readonly selectedImage: { block: object; range: ITokenRange } | null;

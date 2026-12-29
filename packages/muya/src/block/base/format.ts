@@ -30,6 +30,7 @@ import { tokenEvents } from '../../inline/model/traversal';
 import { parseInline } from '../../inline/parser/lexer';
 import { generator, SourceGenerationMode } from '../../inline/serialization';
 import Selection, { getCursorReference } from '../../selection';
+import { linkTarget } from '../../utils/getLinkInfo';
 import { getTextContent } from '../../selection/dom';
 import { contentPath } from '../../selection/state';
 import { SelectionType } from '../../selection/types';
@@ -428,6 +429,8 @@ class Format extends Content {
 
     override blurHandler() {
         super.blurHandler();
+        if (this.isComposed)
+            return;
         const needRender = this.checkNeedRender();
         if (needRender)
             this.update();
@@ -1693,19 +1696,20 @@ class Format extends Content {
         const { text } = this;
         const formats = [];
         const neighbors = [];
+        const { labels } = this.muya.editor.inlineEngine;
+        let href: string | undefined;
         const tokens = parseInline(text, {
+            labels,
             options: this.muya.options,
         });
 
         for (const { token, exiting } of tokenEvents(tokens)) {
             if (exiting)
                 continue;
-            if (
-                checkTokenIsInlineFormat(token)
-                && start.offset >= token.range.start
-                && end.offset <= token.range.end
-            ) {
-                formats.push(token);
+            if (start.offset >= token.range.start && end.offset <= token.range.end) {
+                href ??= linkTarget(token, labels);
+                if (checkTokenIsInlineFormat(token))
+                    formats.push(token);
             }
 
             if (
@@ -1721,7 +1725,7 @@ class Format extends Content {
             }
         }
 
-        return { formats, tokens, neighbors };
+        return { formats, tokens, neighbors, href };
     }
 
     format(type: string) {

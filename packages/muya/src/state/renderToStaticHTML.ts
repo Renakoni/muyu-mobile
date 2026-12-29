@@ -2,6 +2,12 @@ import { getHighlightHtml } from '../utils/marked';
 import { sanitizeExportHtml } from '../utils/sanitizeExportHtml';
 import { transformFootnotes } from './transformFootnotes';
 
+/** Load bundled math fonts only for offline exports containing equations. */
+export async function getEmbeddedMathCss(): Promise<string> {
+    const { embeddedMathCss } = await import('../utils/embedExportFonts');
+    return embeddedMathCss();
+}
+
 export interface IRenderToStaticHTMLOptions {
     footnote?: boolean;
     texMathDollars?: boolean;

@@ -22,7 +22,7 @@ export type {
 export type { ITocItem } from './state/getTOC';
 export { MarkdownToHtml } from './state/markdownToHtml';
 export type { IExportHeading, IHtmlExport, IHtmlExportOptions } from './state/markdownToHtml';
-export { renderToStaticHTML } from './state/renderToStaticHTML';
+export { getEmbeddedMathCss, renderToStaticHTML } from './state/renderToStaticHTML';
 export type { IRenderToStaticHTMLOptions } from './state/renderToStaticHTML';
 export type { TState } from './state/types';
 export { ChangeSource } from './types';
@@ -56,4 +56,8 @@ export { getImageInfo } from './utils/image';
 export { escapeHTML, sanitize, unescapeHTML, wordCount } from './utils/index';
 export { default as logger } from './utils/logger';
 export type { TLogLevel, TLogSink } from './utils/logger';
+export { sanitizeExportHtml } from './utils/sanitizeExportHtml';
+export { imageDestinations } from './utils/marked/imageDestinations';
+export type { IImageDestination } from './utils/marked/imageDestinations';
+export { matchString } from './utils/search';
 export { generateGithubSlug } from './utils/slug';

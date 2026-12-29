@@ -1,3 +1,27 @@
+import type { AutoLinkExtensionToken, Labels, Token } from '../inline/model/types';
+import { normalizeReferenceLabel } from '../inline/referenceLabel';
+
+export function bareLinkTarget(token: AutoLinkExtensionToken): string {
+    if (token.linkType === 'www')
+        return 'http://' + token.www;
+    return token.linkType === 'url' ? token.url : 'mailto:' + token.email;
+}
+
+export function linkTarget(token: Token, labels: Labels): string | undefined {
+    switch (token.type) {
+        case 'auto_link_extension':
+            return bareLinkTarget(token);
+        case 'auto_link':
+            return token.isLink ? token.href : 'mailto:' + token.email;
+        case 'link':
+            return token.href;
+        case 'reference_link':
+            return labels.get(normalizeReferenceLabel(token.label + token.backlash.second))?.href;
+        case 'html_tag':
+            return token.tag === 'a' ? token.attrs.href ?? undefined : undefined;
+    }
+}
+
 // Link renderers store raw text and ranges in dataset attributes for the link popover.
 
 export interface IExtractedLinkInfo {
