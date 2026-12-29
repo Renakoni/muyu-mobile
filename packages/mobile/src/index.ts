@@ -16,6 +16,7 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
   const instanceId = crypto.getRandomValues(new Uint32Array(4)).join('-')
   let editor: ReturnType<typeof openEditor> | undefined
   let lastRequestId = 0
+  let sampledRevision: number | undefined
   let disposed = false
 
   function send(type: string, fields: object = {}) {
@@ -48,7 +49,11 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
       } else if (!editor) {
         return fail('NOT_OPEN')
       } else if (type === 'snapshot') {
-        return send('result', { requestId, ...editor.snapshot() })
+        sampledRevision = undefined
+        const snapshot = editor.snapshot()
+        send('result', { requestId, ...snapshot })
+        if (!snapshot.pendingComposition) sampledRevision = snapshot.revision
+        return
       } else if (type === 'command') {
         if (typeof command !== 'string' || !commands.includes(command)) return fail('UNSUPPORTED_COMMAND')
         const result = editor.command(command, message as Record<string, unknown>)
@@ -56,7 +61,7 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
       } else if (type === 'close') {
         const current = editor.snapshot()
         if (current.pendingComposition) return fail('COMPOSITION_PENDING')
-        if (revision !== current.revision) return fail('STALE_REVISION')
+        if (revision !== current.revision || revision !== sampledRevision) return fail('STALE_REVISION')
         unmount()
       } else {
         return fail('UNSUPPORTED_REQUEST')

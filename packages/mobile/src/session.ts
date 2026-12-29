@@ -95,6 +95,8 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   }
 
   let revision = 0
+  // Unedited input may contain noncanonical tables, line endings or no final newline.
+  let cachedMarkdown: string | undefined = markdown
   let pendingComposition = false
   let disposed = false
   const state = (): EditorState => ({ revision, pendingComposition })
@@ -138,6 +140,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   }
   editor.on('json-change', ({ op }) => {
     if (op !== null) {
+      cachedMarkdown = undefined
       revision++
       notify()
     }
@@ -160,7 +163,8 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     state,
     snapshot(): Snapshot {
       editor.flush()
-      return { ...state(), markdown: editor.getMarkdown() }
+      cachedMarkdown ??= editor.getMarkdown()
+      return { ...state(), markdown: cachedMarkdown }
     },
     command(name: string, args: Record<string, unknown> = {}) {
       if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')

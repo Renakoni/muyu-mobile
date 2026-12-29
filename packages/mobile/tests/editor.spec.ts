@@ -1,10 +1,24 @@
 import { expect, type Page } from '@playwright/test'
-import { connect, origin, test } from './host'
+import { connect, open, origin, test } from './host'
 
 test('the packaged editor loads and renders the same offline sample', async ({ page }) => {
   await page.goto(origin + '/index.html?demo')
   await expect(page.getByRole('textbox')).toContainText('雨后散步')
   await expect(page.getByRole('textbox')).toContainText('下一段')
+})
+
+test('untouched text is handed off verbatim, and close needs a settled snapshot', async ({ page }) => {
+  const markdown = '标题\r\n===\r\n\r\n|甲|乙|\r\n|-|-|\r\n|春|夏|'
+  const host = await open(page, markdown)
+  const early = await host.evaluate(h => h.request('close', { revision: 0 }))
+  expect(early).toMatchObject({ code: 'STALE_REVISION' })
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown, revision: 0 })
+  expect(await host.evaluate(h => h.request('close', { revision: 0 }))).toMatchObject({ type: 'result' })
+  const next = await connect(page)
+  expect(await next.evaluate(h => {
+    h.request('open', { markdown: '' })
+    return h.request('snapshot')
+  })).toMatchObject({ markdown: '', revision: 0 })
 })
 
 function readCaret(page: Page) {
@@ -110,7 +124,8 @@ test('composition blocks handoff until the committed text is available', async (
   if (ime) await ime.send('Input.insertText', { text: '好' })
   else await editor.dispatchEvent('compositionend')
   const saved = await host.evaluate(h => h.request('snapshot'))
-  expect(saved).toMatchObject({ markdown: ime ? '输入好\n' : '输入\n', pendingComposition: false })
+  // WebKit's synthetic cancellation leaves revision zero, including the original line ending.
+  expect(saved).toMatchObject({ markdown: ime ? '输入好\n' : '输入', pendingComposition: false })
   expect(await host.evaluate(h => h.firstSettledChange())).toMatchObject({ revision: saved!.revision })
 })
 
@@ -190,7 +205,7 @@ test('an IME can replace the placeholder in an empty table cell', async ({ page 
   await page.goto(origin + '/index.html')
   const host = await connect(page)
   await host.evaluate(h => {
-    h.request('open', { markdown: '|  | 乙 |\n| --- | --- |\n| 丙 | 丁 |\n' })
+    h.request('open', { markdown: '|     | 乙  |\n| --- | --- |\n| 丙  | 丁  |\n' })
     h.request('command', { command: 'focus' })
   })
   const initial = await host.evaluate(h => h.request('snapshot'))
