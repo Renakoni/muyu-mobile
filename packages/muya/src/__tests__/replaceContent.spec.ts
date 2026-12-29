@@ -59,7 +59,18 @@ function placeCursorOnFirstBlock(muya: Muya): Content {
 // markers so two trees built from the same state compare equal.
 function domHtml(muya: Muya): string {
     const clone = muya.domNode.cloneNode(true) as HTMLElement;
-    clone.querySelectorAll('*').forEach((el) => {
+    const elements = [...clone.querySelectorAll('*')];
+    // Compare label targets by their position before dropping generated IDs.
+    // A missing, duplicate or misdirected reference must still fail the check.
+    for (const el of clone.querySelectorAll('[aria-labelledby]')) {
+        const targets = el.getAttribute('aria-labelledby')!.split(/\s+/).map((id) => {
+            const matches = elements.filter(node => node.id === id);
+            expect(matches).toHaveLength(1);
+            return elements.indexOf(matches[0]);
+        });
+        el.setAttribute('aria-labelledby', targets.join(' '));
+    }
+    elements.forEach((el) => {
         el.removeAttribute('id');
         el.removeAttribute('data-key');
         el.removeAttribute('class');
