@@ -11,6 +11,7 @@ import { ChangeSource } from '../../types';
 import { getDefer, isHTMLElement, isMouseEvent } from '../../utils';
 import logger from '../../utils/logger';
 import Parent from '../base/parent';
+import TaskListCheckbox from '../gfm/taskListCheckbox';
 
 const debug = logger('scrollpage:');
 const BATCH_SIZE = 256;
@@ -319,14 +320,16 @@ export class ScrollPage extends Parent {
 
     // Create a new paragraph if click the blank area in editor.
     private _clickHandler(event: Event) {
-        if (this.muya.isReadOnly)
-            return;
         if (!isMouseEvent(event) || !isHTMLElement(event.target))
             return;
 
-        const target = event.target;
+        // Use the page listener so discarded task items cannot hold on to the
+        // editor or act on a replacement document.
+        const target: TreeNode | undefined = event.target[BLOCK_DOM_PROPERTY];
+        if (target instanceof TaskListCheckbox)
+            return target.handleClick(event);
 
-        if (target[BLOCK_DOM_PROPERTY] === this) {
+        if (!this.muya.isReadOnly && target === this) {
             const lastChild = this.lastChild as Parent;
             const lastContentBlock = lastChild.lastContentInDescendant()!;
             const { clientY } = event;

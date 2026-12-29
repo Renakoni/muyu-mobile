@@ -5,7 +5,7 @@ import type TaskList from '../taskList';
 import type TaskListItem from '../taskListItem';
 import { CLASS_NAMES, isFirefox } from '../../../config';
 import { ChangeSource } from '../../../types';
-import { isHTMLInputElement, isMouseEvent } from '../../../utils';
+import { isHTMLInputElement } from '../../../utils';
 import { operateClassName } from '../../../utils/dom';
 import logger from '../../../utils/logger';
 import TreeNode from '../../base/treeNode';
@@ -101,8 +101,6 @@ function rederiveAncestors(item: TaskListItem): void {
 class TaskListCheckbox extends TreeNode {
     private _checked: boolean;
 
-    private _eventIds: string[] = [];
-
     static override blockName = 'task-list-checkbox';
 
     static create(muya: Muya, meta: ITaskListItemMeta) {
@@ -139,44 +137,29 @@ class TaskListCheckbox extends TreeNode {
         }
 
         this.createDomNode();
-        this.listen();
     }
 
-    listen() {
-        const { domNode, muya } = this;
-        const { eventCenter } = muya;
-        const clickHandler = (event: Event) => {
-            if (this.muya.isReadOnly) {
-                event.preventDefault();
-                return;
-            }
-            if (!isMouseEvent(event))
-                return;
+    handleClick(event: MouseEvent) {
+        if (this.muya.isReadOnly) {
+            event.preventDefault();
+            return;
+        }
+        event.stopPropagation();
 
-            event.stopPropagation();
+        if (isFirefox) {
+            this._checked = !this._checked;
+            this.update(this._checked, ChangeSource.User);
+        }
+        else if (isHTMLInputElement(event.target)) {
+            const { checked } = event.target;
+            this._checked = checked;
+            this.update(checked, ChangeSource.User);
+        }
 
-            if (isFirefox) {
-                this._checked = !this._checked;
-
-                this.update(this._checked, ChangeSource.User);
-            }
-            else if (isHTMLInputElement(event.target)) {
-                const { checked } = event.target;
-                this._checked = checked;
-                this.update(checked, ChangeSource.User);
-            }
-
-            // The control is not editable, so clicking it does not move the
-            // text selection. Seat the caret in this item before the desktop's
-            // selection-follow scroll can reveal a stale off-screen cursor.
-            (this.parent as TaskListItem).firstContentInDescendant()?.setCursor(0, 0, true);
-        };
-
-        const eventIds = [
-            eventCenter.attachDOMEvent(domNode!, 'click', clickHandler),
-        ];
-
-        this._eventIds.push(...eventIds);
+        // The control is not editable, so clicking it does not move the
+        // text selection. Seat the caret in this item before the desktop's
+        // selection-follow scroll can reveal a stale off-screen cursor.
+        (this.parent as TaskListItem).firstContentInDescendant()?.setCursor(0, 0, true);
     }
 
     update = (checked: boolean, source: ChangeSource = ChangeSource.Api) => {
@@ -218,18 +201,6 @@ class TaskListCheckbox extends TreeNode {
 
         if (isHTMLInputElement(this.domNode) && this.domNode.checked !== checked && !isFirefox)
             this.domNode.checked = checked;
-    }
-
-    private _detachDOMEvents() {
-        for (const id of this._eventIds)
-            this.muya.eventCenter.detachDOMEvent(id);
-    }
-
-    override remove(_source: ChangeSource) {
-        super.remove();
-        this._detachDOMEvents();
-
-        return this;
     }
 
     getState() {
