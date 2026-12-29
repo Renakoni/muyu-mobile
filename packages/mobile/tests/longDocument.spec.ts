@@ -145,6 +145,39 @@ test('select all during loading covers the full document and undo restores its t
   await expect(page.locator('h2')).toHaveCount(1)
 })
 
+test('native Select All during loading copies the tail and can undo a full cut', async ({ page }) => {
+  for (const mode of ['edit', 'read']) {
+    await page.goto(origin + '/index.html')
+    const host = await connect(page)
+    const result = await host.evaluate((h, { markdown, mode }) => {
+      h.request('open', { markdown })
+      h.command('focus')
+      h.command('mode', { mode })
+      const editor = document.querySelector('.mu-editor')!
+      const word = editor.querySelector('p .mu-plain-text')!.firstChild!
+      const copy = (type: string) => {
+        const clipboardData = new DataTransfer()
+        editor.dispatchEvent(new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true }))
+        return clipboardData.getData('text/plain')
+      }
+      word.dispatchEvent(new Event('selectstart', { bubbles: true, cancelable: true }))
+      getSelection()!.setBaseAndExtent(word, 0, word, 2)
+      const first = copy('copy')
+      const loading = !editor.querySelector('h2')
+      document.execCommand('selectAll')
+      const all = copy(mode === 'edit' ? 'cut' : 'copy')
+      const after = h.request('snapshot')?.markdown
+      if (mode === 'edit') h.command('undo')
+      return { first, loading, all, after, restored: h.request('snapshot')?.markdown }
+    }, { markdown, mode })
+    expect(result.first).toBe('开头')
+    expect(result.loading).toBe(true)
+    expect(result.all).toBe(markdown)
+    expect(result.after).toBe(mode === 'edit' ? '\n' : markdown)
+    expect(result.restored).toBe(markdown)
+  }
+})
+
 test('source edits and history keep the first paragraph editable while the tail is loading', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)

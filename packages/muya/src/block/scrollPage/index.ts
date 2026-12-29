@@ -88,6 +88,20 @@ export class ScrollPage extends Parent {
         const { domNode } = this;
 
         eventCenter.attachDOMEvent(domNode!, 'click', this._clickHandler.bind(this));
+        if (this._progressive) {
+            const root = this.muya.domNode;
+            const doc = root.ownerDocument;
+            // Native Select All fires on the editable root, or on the body in
+            // reading mode. A normal word or drag selection starts on content.
+            eventCenter.attachDOMEvent(doc, 'selectstart', (event) => {
+                if (!this.isMounting || event.defaultPrevented)
+                    return;
+                if (event.target === root || (this.muya.isReadOnly && event.target === doc.body
+                    && root.contains(doc.getSelection()?.anchorNode ?? null))) {
+                    this.finishMount();
+                }
+            });
+        }
         eventCenter.attachDOMEvent(this.muya.domNode, 'keydown', (event) => {
             if (!this.isMounting || !(event instanceof KeyboardEvent))
                 return;
