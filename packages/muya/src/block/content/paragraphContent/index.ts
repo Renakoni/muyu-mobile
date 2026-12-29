@@ -11,6 +11,7 @@ import type {
     ITaskListState,
 } from '../../../state/types';
 import type { Nullable } from '../../../types';
+import type { IFenceLine } from '../../../utils';
 import type { GithubAlertType } from '../../../utils/githubAlerts';
 import type Parent from '../../base/parent';
 import type BulletList from '../../commonMark/bulletList';
@@ -20,8 +21,8 @@ import { tokenEvents } from '../../../inline/model/traversal';
 import { parseInline } from '../../../inline/parser/lexer';
 import { isListItemState, isTaskListItemState } from '../../../state/types';
 import { ChangeSource } from '../../../types';
-import { firstWordOfInfo, isKeyboardEvent, isLengthEven, parseFenceLine } from '../../../utils';
-import { createDiagramState, diagramTypeOfLang } from '../../../utils/diagram/fence';
+import { isKeyboardEvent, isLengthEven, parseFenceLine } from '../../../utils';
+import { createFencedBlockState } from '../../../utils/diagram/fence';
 import { matchGithubAlertMarker } from '../../../utils/githubAlerts';
 import logger from '../../../utils/logger';
 import Format from '../../base/format';
@@ -58,7 +59,7 @@ const TABLE_BLOCK_REG = /^\|.*?(\\*)\|.*?(\\*)\|/;
 
 type BlockConversion
     = | { kind: 'math' }
-        | { kind: 'code'; lang: string; fenceChar: '`' | '~' }
+        | { kind: 'code'; fence: IFenceLine }
         | { kind: 'table' }
         | { kind: 'html'; tagName: string }
         | { kind: 'multiline-blockquote' }
@@ -85,7 +86,7 @@ function matchBlockConversion(
 
     const fence = parseFenceLine(text);
     if (fence)
-        return { kind: 'code', lang: firstWordOfInfo(fence.info), fenceChar: fence.fenceChar };
+        return { kind: 'code', fence };
 
     const tableMatch = TABLE_BLOCK_REG.exec(text);
     if (tableMatch && isLengthEven(tableMatch[1]) && isLengthEven(tableMatch[2]))
@@ -309,38 +310,14 @@ class ParagraphContent extends Format {
             }
 
             case 'code': {
-                const { lang, fenceChar } = match;
-                const diagramType = diagramTypeOfLang(lang, this.muya.options.disablePlantuml);
-                if (diagramType) {
-                    const state = createDiagramState(diagramType);
-                    const diagramBlock = ScrollPage.loadBlock(state.name).create(
-                        this.muya,
-                        state,
-                    );
-
-                    this.parent!.replaceWith(diagramBlock);
-
-                    diagramBlock.firstContentInDescendant().setCursor(0, 0, true);
-                }
-                else {
-                    const state = {
-                        name: 'code-block',
-                        meta: {
-                            lang,
-                            type: 'fenced',
-                            fenceChar,
-                        },
-                        text: '',
-                    };
-                    const codeBlock = ScrollPage.loadBlock(state.name).create(
-                        this.muya,
-                        state,
-                    );
-
-                    this.parent!.replaceWith(codeBlock);
-
-                    codeBlock.lastContentInDescendant().setCursor(0, 0);
-                }
+                const { fence } = match;
+                const state = createFencedBlockState(fence.info.trim(), '', fence, this.muya.options.disablePlantuml);
+                const block = ScrollPage.loadBlock(state.name).create(this.muya, state);
+                this.parent!.replaceWith(block);
+                if (state.name === 'diagram')
+                    block.firstContentInDescendant().setCursor(0, 0, true);
+                else
+                    block.lastContentInDescendant().setCursor(0, 0);
                 break;
             }
 
