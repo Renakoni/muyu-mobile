@@ -47,6 +47,30 @@ function readCaret(page: Page) {
   })
 }
 
+test('the blank line after a trailing soft break stays visible when the keyboard opens', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 240 })
+  const host = await open(page, '窗边的春天\n\n'.repeat(35) + '末行')
+  await host.evaluate(h => {
+    h.command('style', { fontSize: 28, lineHeight: 1.8 })
+    h.command('focus')
+  })
+  await page.evaluate(() => document.fonts.ready)
+  await page.keyboard.press('Control+End')
+  await host.evaluate(h => h.command('softBreak'))
+  // Chromium can return no Range rect at all. Measure the actual empty line.
+  const line = page.locator('.mu-soft-line-break').last()
+  await expect(line).toBeInViewport({ ratio: 1 })
+  await page.setViewportSize({ width: 320, height: 157 })
+  await expect(line).toBeInViewport({ ratio: 1 })
+  // A 25.6px line can measure just under its CSS height in Chromium.
+  await host.evaluate(h => h.command('style', { fontSize: 16, lineHeight: 1.6 }))
+  await page.keyboard.press('ArrowUp')
+  expect(await page.evaluate(() => getSelection()?.focusNode?.textContent)).toBe('末行')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.insertText('春')
+  expect((await host.evaluate(h => h.request('snapshot')))?.markdown).toMatch(/末行\n春\n$/)
+})
+
 test('a late keyboard scroll is corrected unless the user takes over scrolling', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 609 })
   await page.goto(origin + '/index.html')
@@ -274,6 +298,35 @@ test('an IME commit belongs to its original paragraph after the caret moves', as
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文中文\n\n下段\n' })
   await host.evaluate(h => h.request('command', { command: 'undo' }))
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文\n\n下段\n' })
+})
+
+test('IME updates after a soft break keep the newline and the original trailing spaces', async ({ page, browserName }) => {
+  const original = '末行  '
+  const host = await open(page, original)
+  await host.evaluate(h => h.command('focus'))
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowRight')
+  await host.evaluate(h => h.command('softBreak'))
+  if (browserName === 'chromium') {
+    const ime = await page.context().newCDPSession(page)
+    for (const text of ['h', 'ha', 'hao'])
+      await ime.send('Input.imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
+    await ime.send('Input.insertText', { text: '好' })
+  } else {
+    const editor = page.getByRole('textbox')
+    await editor.dispatchEvent('compositionstart')
+    await page.keyboard.insertText('好')
+    await editor.dispatchEvent('compositionend', { data: '好' })
+  }
+  const versions = await host.evaluate(h => {
+    const snapshot = () => h.request('snapshot')?.markdown
+    const committed = snapshot()
+    h.command('undo')
+    const split = snapshot()
+    h.command('undo')
+    return [committed, split, snapshot()]
+  })
+  expect(versions).toEqual(['末行\n好  \n', '末行\n  \n', original])
 })
 
 test('an IME can replace the placeholder in an empty table cell', async ({ page }) => {

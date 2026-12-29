@@ -10,10 +10,16 @@ export function getCursorCoords(preferEnd = false): DOMRect | null {
         if (range.getClientRects) {
             let rects: DOMRectList | null = range.getClientRects();
             if (rects.length === 0) {
-                rects
-                    = range.startContainer && isElement(range.startContainer)
-                        ? range.startContainer.getClientRects()
-                        : null;
+                const node = range.startContainer;
+                // Chromium gives a trailing line break its own line box but
+                // returns no range rect for the caret inside its newline.
+                if (isElement(node))
+                    rects = node.getClientRects();
+                else if (range.collapsed && node.textContent === '\n') {
+                    const line = node.parentElement?.getBoundingClientRect();
+                    // An unmeasurable line must still defer arrow navigation to the browser.
+                    return line?.height ? line : null;
+                }
             }
 
             // Chromium exposes both sides of a soft wrap for a collapsed
@@ -41,7 +47,9 @@ export function getCursorYOffset(paragraph: HTMLElement): { topOffset: number; b
     const { y } = coords;
     const { height, top } = paragraph.getBoundingClientRect();
     const lineHeight = Number.parseFloat(getComputedStyle(paragraph).lineHeight);
-    const topOffset = Math.floor((y - top) / lineHeight);
+    // The layout engine can round a 25.6px line to 25.59375px. Round
+    // distances on both sides so one visible line still counts as one.
+    const topOffset = Math.round((y - top) / lineHeight);
     const bottomOffset = Math.round((top + height - lineHeight - y) / lineHeight);
 
     return { topOffset, bottomOffset };

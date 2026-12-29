@@ -167,8 +167,9 @@ del.mu-inline-diff-deletion {
     content: attr(data-character);
 }
 
-/* hard line break and soft line end */
-.mu-line-end {
+/* Trailing whitespace already gives the caret a line. A second block box
+   makes Chromium replace the break during successive IME updates. */
+.mu-line-end:last-child {
     display: block;
 }
 
