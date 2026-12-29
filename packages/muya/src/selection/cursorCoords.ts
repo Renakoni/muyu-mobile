@@ -47,7 +47,9 @@ export function getCursorYOffset(paragraph: HTMLElement): { topOffset: number; b
     const { y } = coords;
     const { height, top } = paragraph.getBoundingClientRect();
     const lineHeight = Number.parseFloat(getComputedStyle(paragraph).lineHeight);
-    const topOffset = Math.floor((y - top) / lineHeight);
+    // The layout engine can round a 25.6px line to 25.59375px. Round
+    // distances on both sides so one visible line still counts as one.
+    const topOffset = Math.round((y - top) / lineHeight);
     const bottomOffset = Math.round((top + height - lineHeight - y) / lineHeight);
 
     return { topOffset, bottomOffset };

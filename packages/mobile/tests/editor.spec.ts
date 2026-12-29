@@ -62,6 +62,11 @@ test('the blank line after a trailing soft break stays visible when the keyboard
   await expect(line).toBeInViewport({ ratio: 1 })
   await page.setViewportSize({ width: 320, height: 157 })
   await expect(line).toBeInViewport({ ratio: 1 })
+  // A 25.6px line can measure just under its CSS height in Chromium.
+  await host.evaluate(h => h.command('style', { fontSize: 16, lineHeight: 1.6 }))
+  await page.keyboard.press('ArrowUp')
+  expect(await page.evaluate(() => getSelection()?.focusNode?.textContent)).toBe('末行')
+  await page.keyboard.press('ArrowDown')
   await page.keyboard.insertText('春')
   expect((await host.evaluate(h => h.request('snapshot')))?.markdown).toMatch(/末行\n春\n$/)
 })
