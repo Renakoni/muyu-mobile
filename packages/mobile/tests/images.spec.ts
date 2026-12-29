@@ -4,9 +4,11 @@ import { connect, open, origin, test } from './host'
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 const imageBase = '/muyu-images/doc_A-1/'
 
-test('a pending list retains image loads from its first item through a permission refresh', async ({ page }) => {
+test('a pending list retains the first image through a permission refresh before the first frame', async ({ page }) => {
   const image = '![春](data:image/png;base64,' + pixel.toString('base64') + ')'
   const markdown = '开头\n\n- ' + image + '\n' + '- 初夏\n'.repeat(1400)
+  // A newly opened WebView can process requests before it delivers any animation frames.
+  await page.addInitScript(() => { window.requestAnimationFrame = () => 0 })
   await page.goto(origin + '/index.html')
   const host = await connect(page)
   const state = await host.evaluate((h, markdown) => {
