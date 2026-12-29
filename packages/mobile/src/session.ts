@@ -44,6 +44,12 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     markdown,
     preserveSource: true,
     resolveImageSrc: images.resolve,
+    clipboardWriteText: typeof navigator.clipboard?.writeText === 'function'
+      ? async text => {
+          await navigator.clipboard.writeText(text)
+          return true
+        }
+      : undefined,
     disableHtml: true,
     disablePlantuml: true,
     footnote: true,
