@@ -251,7 +251,15 @@ test('composition blocks handoff until the committed text is available', async (
   if (ime) await ime.send('Input.imeSetComposition', { text: 'hao', selectionStart: 3, selectionEnd: 3 })
   else await editor.dispatchEvent('compositionstart')
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ pendingComposition: true })
-  expect(await host.evaluate(h => h.request('close', { revision: 0 }))).toMatchObject({ code: 'COMPOSITION_PENDING' })
+  const handoff = await host.evaluate(h => [
+    h.command('blur'), h.command('mode', { mode: 'read' }), h.command('mode', { mode: 'source' }),
+    h.request('close', { revision: 0 }),
+  ])
+  for (const result of handoff) expect(result).toMatchObject({ code: 'COMPOSITION_PENDING' })
+  await expect(editor).toBeFocused()
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({
+    markdown: '输入', revision: 0, pendingComposition: true,
+  })
   if (ime) await ime.send('Input.insertText', { text: '好' })
   else await editor.dispatchEvent('compositionend')
   const saved = await host.evaluate(h => h.request('snapshot'))

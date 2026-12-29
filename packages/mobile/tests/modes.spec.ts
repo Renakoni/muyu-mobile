@@ -86,6 +86,35 @@ test('clearing search after reflow finds the same line inside a long paragraph',
   expect(Math.abs(await position() - 250)).toBeLessThan(80)
 })
 
+test('the reader exposes rendered text and math without hidden Markdown in accessible names', async ({ page }) => {
+  const markdown = '- [ ] **核对** [图例](https://a.test/legend)\n\n:seedling: &amp; $a^2+b$\n'
+  const host = await open(page, markdown)
+  await host.evaluate(h => h.command('mode', { mode: 'read' }))
+  await expect(page.getByRole('checkbox')).toHaveAccessibleName('核对 图例')
+  await expect(page.getByRole('link', { name: '图例', exact: true })).toHaveAttribute('href', 'https://a.test/legend')
+  const accessible = await page.locator('.mu-container').ariaSnapshot()
+  expect(accessible).toContain('🌱 &')
+  expect(accessible).toContain('math: a 2 + b')
+  expect(accessible).not.toContain('a^2+b')
+})
+
+test('select all copies the complete final footnote in both editor and reader', async ({ page }) => {
+  const markdown = '春日札记[^a]\n\n[^a]: 第一段\n\n    **第二段** 🌱\n'
+  const host = await open(page, markdown)
+  for (const mode of ['edit', 'read']) {
+    const copied = await host.evaluate((h, mode) => {
+      h.command('mode', { mode })
+      h.command('selectAll')
+      const clipboardData = new DataTransfer()
+      document.querySelector('.mu-editor')!.dispatchEvent(
+        new ClipboardEvent('copy', { clipboardData, bubbles: true, cancelable: true }),
+      )
+      return { text: clipboardData.getData('text/plain'), revision: h.request('snapshot')!.revision }
+    }, mode)
+    expect(copied).toEqual({ text: markdown, revision: 0 })
+  }
+})
+
 test('source mode follows the active occurrence across original blank lines and CRLF', async ({ page }) => {
   const original = '\r\n\r\n# 标题\r\n' + '重复段落🌱\r\n\r\n\r\n'.repeat(45) + '重复段落🌱'
   const host = await open(page, original)

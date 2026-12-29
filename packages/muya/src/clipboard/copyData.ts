@@ -239,7 +239,7 @@ function appendPartialState(
         }
     }
 
-    if (/github-alert|block-quote|bullet-list|order-list|task-list/.test(outBlock!.blockName)) {
+    if (/github-alert|block-quote|bullet-list|order-list|task-list|footnote/.test(outBlock!.blockName)) {
         copyState.push(
             buildPartialContainerState(outBlock as Parent, block, offset, position),
         );

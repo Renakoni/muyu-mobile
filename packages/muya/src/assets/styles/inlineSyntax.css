@@ -14,6 +14,14 @@
     vertical-align: middle;
 }
 
+/* Zero-size Markdown still contributes to accessible names. In the reader,
+   preserve the generated glyphs and previews while hiding their source text. */
+.mu-read-only .mu-hide:not(.mu-rendered-character, .mu-math, .mu-ruby),
+.mu-read-only .mu-hide > .mu-math-text,
+.mu-read-only .mu-hide > .mu-ruby-text {
+    visibility: hidden;
+}
+
 /* The search band for a line break is an empty box drawn just before the break.
    Out of flow: in flow its ~4px width wraps a full line onto its own row. */
 .mu-soft-line-break,

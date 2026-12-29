@@ -11,6 +11,7 @@ test('host locale controls the accessible labels of editing, folding and reading
   await expect(page.getByRole('button', { name: '展开此部分' })).toHaveAttribute('aria-expanded', 'false')
   await host.evaluate(h => h.command('mode', { mode: 'read' }))
   await expect(page.getByRole('document', { name: '只读文档' })).toHaveCount(1)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveAccessibleName('早春')
   await host.evaluate(h => h.request('close', { revision: h.request('snapshot')!.revision }))
   const next = await connect(page)
   expect(await next.evaluate(h => h.request('open', { markdown: '', locale: '../zh' }))).toMatchObject({ code: 'INVALID_ARGUMENT' })
