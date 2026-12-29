@@ -79,7 +79,7 @@ class HeadingCopyLink extends TreeNode {
             onCopied: (ok: boolean) => showCopyFeedback(
                 this.domNode!,
                 ok,
-                this.muya.i18n.t('Copy anchor link to this heading'),
+                'Copy anchor link to this heading',
                 this.muya.i18n,
             ),
         });

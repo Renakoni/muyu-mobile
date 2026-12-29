@@ -9,6 +9,7 @@ import type {
     ITableRectSelection,
     ITableRectSelectionState,
     ITextSelection,
+    ITextSelectionState,
     TSelection,
     TSelectionCoords,
     TSelectionState,
@@ -150,27 +151,10 @@ class Selection {
     }
 
     getTextSelection(): IResolvedTextSelection | null {
+        // Inline edits only need the endpoints. Measuring the full selection
+        // here would force a layout between every two search highlights.
         const state = this.getSelectionState();
-        const selection = state?.kind === SelectionType.TEXT ? this._resolveText(state, { includeFormats: false, validateOffsets: false }) : null;
-        if (!selection)
-            return null;
-        const { anchor, focus, context } = selection;
-        const { anchorBlock, focusBlock, isCollapsed, isSelectionInSameBlock, direction } = context;
-        return {
-            anchor: {
-                ...anchor,
-                path: [...anchor.path],
-                block: anchorBlock,
-            },
-            focus: {
-                ...focus,
-                path: [...focus.path],
-                block: focusBlock,
-            },
-            isCollapsed,
-            isSelectionInSameBlock,
-            direction,
-        };
+        return state?.kind === SelectionType.TEXT ? this._resolveRange(state, false) : null;
     }
 
     getImageSelection(): IImageSelection | null {
@@ -359,10 +343,7 @@ class Selection {
         }
     }
 
-    private _resolveText(
-        state: Extract<TSelectionState, { kind: SelectionType.TEXT }>,
-        { includeFormats = true, validateOffsets = true } = {},
-    ): ITextSelection | null {
+    private _resolveRange(state: ITextSelectionState, validateOffsets = true): IResolvedTextSelection | null {
         const endpoints = resolveTextSelectionEndpoints(this._muya, state, { validateOffsets });
         if (!endpoints)
             return null;
@@ -377,11 +358,19 @@ class Selection {
         let direction = SelectionDirection.NONE;
         if (!isCollapsed)
             direction = order < 0 ? SelectionDirection.FORWARD : SelectionDirection.BACKWARD;
+        return { anchor, focus, isSelectionInSameBlock, isCollapsed, direction };
+    }
+
+    private _resolveText(state: ITextSelectionState): ITextSelection | null {
+        const resolved = this._resolveRange(state);
+        if (!resolved)
+            return null;
+        const { anchor: { block: anchorBlock }, focus: { block: focusBlock }, isSelectionInSameBlock, isCollapsed, direction } = resolved;
         const format = anchorBlock as Format;
         const native = this._readNative();
         const cursorCoords = native ? getCursorCoords(direction === SelectionDirection.FORWARD) : null;
         const range = native ? document.getSelection()?.getRangeAt(0) : null;
-        const formatting = includeFormats && isSelectionInSameBlock && typeof format.getFormatsInRange === 'function'
+        const formatting = isSelectionInSameBlock && typeof format.getFormatsInRange === 'function'
             ? format.getFormatsInRange()
             : null;
         return {

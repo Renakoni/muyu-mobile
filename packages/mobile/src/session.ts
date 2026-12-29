@@ -1,4 +1,4 @@
-import { Muya } from '@muyajs/core'
+import { de, en, es, fr, it, ja, ko, Muya, nl, pl, pt, ru, tr, zhCN, zhTW } from '@muyajs/core'
 import { CommandError, edit, selectionInfo, setStyle } from './commands'
 import { externalLink, imagePort } from './media'
 import { createSearch } from './search'
@@ -19,14 +19,28 @@ export interface Snapshot extends EditorState {
   markdown: string
 }
 
+function editorLocale(tag: unknown = navigator.language || 'en') {
+  if (typeof tag !== 'string') throw new CommandError('INVALID_ARGUMENT')
+  let locale: Intl.Locale
+  try {
+    locale = new Intl.Locale(tag)
+  } catch {
+    throw new CommandError('INVALID_ARGUMENT')
+  }
+  if (locale.language === 'zh') return locale.maximize().script === 'Hant' ? zhTW : zhCN
+  return [de, en, es, fr, it, ja, ko, nl, pl, pt, ru, tr].find(item => item.name === locale.language) ?? en
+}
+
 export function openEditor(root: HTMLElement, markdown: string, changed: (state: EditorState) => void,
-  emit?: (type: string, fields: object) => void, imageBase?: string) {
+  emit?: (type: string, fields: object) => void, imageBase?: string, language?: string) {
+  const locale = editorLocale(language)
   // Muya replaces its target. Keep the host's mount point stable across sessions.
   const target = document.createElement('div')
   root.replaceChildren(target)
   const images = imagePort(imageBase)
   const started = performance.now()
   const editor = new Muya(target, {
+    locale,
     markdown: markdown.replace(/\r\n?/g, '\n'),
     resolveImageSrc: images.resolve,
     disableHtml: true,
@@ -36,6 +50,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     wrapCodeBlocks: true,
   })
   try {
+    editor.domNode.lang = locale.name
     // Keep the cost of parsing and constructing the model separate from
     // the initial view in browser traces, without recording document data.
     performance.clearMeasures('muyu-model')
@@ -165,7 +180,12 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     },
     command(name: string, args: Record<string, unknown> = {}) {
       if (name === 'style') {
+        const language = args.locale === undefined ? undefined : editorLocale(args.locale)
         setStyle(root, editor, args)
+        if (language && language.name !== editor.i18n.lang) {
+          editor.locale(language)
+          editor.domNode.lang = language.name
+        }
         return source?.style()
       }
       if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')

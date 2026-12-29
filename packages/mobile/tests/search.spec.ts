@@ -28,6 +28,28 @@ test('native search wraps and restores a blurred selection without changing the 
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '新\n' })
 })
 
+test('native find advances through formatted matches after blur and replaces the chosen occurrence', async ({ page }) => {
+  const original = '第一处 **春天**\n\n> 第二处 **春天**\n\n第三处 春天\n'
+  const host = await open(page, original)
+  const results = await host.evaluate(async h => {
+    h.command('blur')
+    const first = h.command('search', { query: '春天' })
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    const next = h.command('find', { direction: 'next' })
+    const active = h.command('state')
+    h.command('replace', { replacement: '初夏' })
+    h.command('search', { query: '' })
+    const replaced = h.request('snapshot')
+    h.command('undo')
+    return { first, next, active, replaced, undone: h.request('snapshot') }
+  })
+  expect(results.first).toMatchObject({ count: 3, index: 0 })
+  expect(results.next).toMatchObject({ count: 3, index: 1 })
+  expect(results.active).toMatchObject({ focused: false, selection: 'text' })
+  expect(results.replaced).toMatchObject({ markdown: original.replace('第二处 **春天**', '第二处 **初夏**') })
+  expect(results.undone).toMatchObject({ markdown: original })
+})
+
 test('replace all is a single literal edit across blocks and read mode cannot replace', async ({ page }) => {
   const original = '🌱春芽 春芽\n\n> 春芽\n'
   const host = await open(page, original)
@@ -73,6 +95,26 @@ test('source search uses source syntax, replaces literal matches and can undo', 
   expect(result[2]).toMatchObject({ count: 2 })
   expect(result[3]).toMatchObject({ markdown: '## 甲\n\n## 乙' })
   expect(result[4]).toMatchObject({ markdown: '# 甲\n\n# 乙' })
+})
+
+test('source search reveals wrapped text without taking focus and restores the previous scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 300 })
+  const markdown = '段首\n\n' + '一场春雨过后，河岸边又多了一排嫩绿的柳树。'.repeat(100) + '段尾'
+  const host = await open(page, markdown)
+  const hit = await host.evaluate(h => {
+    h.command('mode', { mode: 'source' })
+    h.command('blur')
+    const source = document.querySelector('textarea')!
+    source.scrollTop = 150
+    h.command('search', { query: '段尾' })
+    const bottom = source.scrollHeight - parseFloat(getComputedStyle(source).paddingBottom)
+    const visible = bottom <= source.scrollTop + source.clientHeight + 1
+    const selected = source.value.slice(source.selectionStart, source.selectionEnd)
+    const focused = document.activeElement === source
+    h.command('search', { query: '' })
+    return { visible, selected, focused, restored: source.scrollTop, revision: h.request('snapshot')!.revision }
+  })
+  expect(hit).toEqual({ visible: true, selected: '段尾', focused: false, restored: 150, revision: 0 })
 })
 
 test('outline IDs distinguish equal headings, reveal folded children and expire on deletion', async ({ page }) => {

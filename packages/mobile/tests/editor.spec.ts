@@ -80,12 +80,33 @@ test('a shrinking viewport reveals the caret before the next keystroke', async (
   const caret = () => readCaret(page)
   await expect.poll(async () => (await caret()).text).toBe('末行')
   expect((await caret()).top).toBeGreaterThan(372)
+  // A scroll that still leaves the caret visible must not disable resize handling.
+  await page.evaluate(() => document.dispatchEvent(new WheelEvent('wheel', { bubbles: true })))
   await page.setViewportSize({ width: 390, height: 372 })
   // WebKit can report the new height before it delivers the first resize frame.
   await page.evaluate(() => new Promise<number>(resolve => requestAnimationFrame(resolve)))
   await expect.poll(caret).toMatchObject({ text: '末行', visible: true })
   await page.keyboard.press('Enter')
   await expect.poll(caret).toMatchObject({ text: '', visible: true })
+})
+
+test('shrinking the viewport after scrolling away does not jump to the offscreen caret', async ({ page }) => {
+  const host = await open(page, '上文\n\n'.repeat(60) + '末行')
+  await host.evaluate(h => h.command('focus'))
+  await page.keyboard.press('Control+End')
+  await expect.poll(() => readCaret(page)).toMatchObject({ text: '末行', visible: true })
+  await page.evaluate(() => {
+    document.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+    window.scrollTo(0, 50)
+  })
+  await expect.poll(async () => (await readCaret(page)).visible).toBe(false)
+  await page.setViewportSize({ width: 390, height: 320 })
+  await page.evaluate(() => new Promise<number>(resolve => requestAnimationFrame(resolve)))
+  // Both the resize frame and the delayed IME correction should leave the reader here.
+  await page.waitForTimeout(240)
+  expect(await page.evaluate(() => window.scrollY)).toBeCloseTo(50, 0)
+  await page.keyboard.insertText('。')
+  await expect.poll(() => readCaret(page)).toMatchObject({ text: '末行。', visible: true })
 })
 
 test('long paste, undo and redo keep the insertion point in view', async ({ page }) => {

@@ -58,7 +58,7 @@ export function createSearch(editor: Muya) {
     const count = matches.length
     index = count ? (Math.min(index, count - 1) + step + count) % count : -1
     const match = matches[index]
-    if (match) node.setSelectionRange(match.index, match.index + match.match.length)
+    if (match) source.selectMatch(match.index, match.index + match.match.length)
     return { count, index }
   }
 

@@ -38,6 +38,24 @@ test('reading and source preserve an unmodified document and invalidate old tool
   await expect(source).toHaveCount(0)
 })
 
+test('source mode follows the active occurrence across original blank lines and CRLF', async ({ page }) => {
+  const original = '\r\n\r\n# 标题\r\n' + '重复段落🌱\r\n\r\n\r\n'.repeat(45) + '重复段落🌱'
+  const host = await open(page, original)
+  await host.evaluate(h => h.command('focus'))
+  await page.keyboard.press('Control+End')
+  await host.evaluate(h => h.command('mode', { mode: 'source' }))
+  const source = page.locator('textarea')
+  const state = await source.evaluate((node: HTMLTextAreaElement) => ({
+    atEnd: node.selectionStart === node.value.length && node.selectionEnd === node.value.length,
+    visible: node.scrollHeight - parseFloat(getComputedStyle(node).paddingBottom) <= node.scrollTop + node.clientHeight + 1,
+  }))
+  expect(state).toEqual({ atEnd: true, visible: true })
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: original, revision: 0 })
+  await page.keyboard.insertText('！')
+  await host.evaluate(h => h.command('mode', { mode: 'edit' }))
+  await expect(page.locator('p').last()).toHaveText('重复段落🌱！')
+})
+
 test('cancelling composition and undoing a source insertion preserve mixed line endings', async ({ page }) => {
   const original = '春\r\n夏\n秋\r冬'
   const host = await open(page, original)

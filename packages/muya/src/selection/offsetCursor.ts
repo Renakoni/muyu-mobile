@@ -87,8 +87,9 @@ export function resolveSentinelCursor(state: TState[]): ITextSelectionState | nu
         for (const [i, node] of nodes.entries()) {
             if (anchor && focus)
                 return;
-            if ('children' in node)
+            if ('children' in node) {
                 walk(node.children, [...prefix, i, 'children']);
+            }
             else {
                 visit(node.text, [...prefix, i, 'text']);
                 if (node.name === 'code-block')
@@ -185,57 +186,71 @@ function _lineColAt(markdown: string, idx: number): IIndexPosition {
         if (markdown.charCodeAt(i) === 10 /* \n */)
             line++;
     }
-    const lastNewline = markdown.lastIndexOf('\n', idx - 1);
+    const lastNewline = idx === 0 ? -1 : markdown.lastIndexOf('\n', idx - 1);
 
     return { line, ch: idx - (lastNewline + 1) };
 }
 
-function _findOffsetInMarkdown(
-    markdown: string,
-    sentinel: string,
-): IIndexPosition | null {
-    const idx = markdown.indexOf(sentinel);
-    if (idx === -1)
-        return null;
+// Table serialization pads cells. Match the characters on the target
+// line in order, allowing the amount of horizontal whitespace to differ.
+function _column(model: string, original: string, ch: number): number {
+    if (model === original)
+        return ch;
 
-    return _lineColAt(markdown, idx);
+    let at = 0;
+    for (let i = 0; i < ch; i++) {
+        if (model[i] !== original[at]) {
+            if (/[ \t]/.test(model[i]))
+                continue;
+            while (/[ \t]/.test(original[at]))
+                at++;
+            if (model[i] !== original[at])
+                return Math.min(ch, original.length);
+        }
+        at++;
+    }
+    return at;
+}
+
+// A source view can retain blank lines that the block serializer drops,
+// or omit separators it inserts. Walk in order so identical paragraphs
+// remain distinct. No whole-document diff is needed.
+function _project(position: IIndexPosition, model: string[], original: string[]): IIndexPosition {
+    let line = 0;
+    for (let i = 0; i <= position.line; i++) {
+        if (model[i].trim()) {
+            while (line < original.length && !original[line].trim())
+                line++;
+        }
+        else if (original[line]?.trim()) {
+            continue;
+        }
+        if (i < position.line)
+            line++;
+    }
+
+    if (line >= original.length)
+        return position;
+    return { line, ch: _column(model[position.line], original[line], position.ch) };
 }
 
 // Resolve both markers to sentinel-free line/ch coordinates.
-// Return null if a required marker was lost during serialization.
-export function locateSentinelOffsets(markdown: string): IIndexCursor | null {
-    const anchorRaw = _findOffsetInMarkdown(markdown, ANCHOR_SENTINEL);
-    const focusRaw = _findOffsetInMarkdown(markdown, FOCUS_SENTINEL);
-
-    if (!anchorRaw && !focusRaw)
+export function locateSentinelOffsets(markdown: string, source?: string): IIndexCursor | null {
+    const a = markdown.indexOf(ANCHOR_SENTINEL);
+    const f = markdown.indexOf(FOCUS_SENTINEL);
+    if (a < 0 && f < 0)
         return null;
 
-    const anchorIdx = markdown.indexOf(ANCHOR_SENTINEL);
-    const focusIdx = markdown.indexOf(FOCUS_SENTINEL);
+    const clean = markdown.replace(ANCHOR_SENTINEL, '').replace(FOCUS_SENTINEL, '');
+    const start = a < 0 ? f : f >= 0 && f < a ? a - FOCUS_SENTINEL.length : a;
+    const end = f < 0 ? a : a >= 0 && a < f ? f - ANCHOR_SENTINEL.length : f;
+    const anchor = _lineColAt(clean, start);
+    const focus = end === start ? anchor : _lineColAt(clean, end);
+    if (source === undefined || clean === source)
+        return { anchor, focus };
 
-    const cleanLineCh = (
-        raw: IIndexPosition | null,
-        ownIdx: number,
-        otherIdx: number,
-        otherLen: number,
-    ): IIndexPosition | null => {
-        if (!raw)
-            return null;
-        // Only same-line earlier sentinels shift `ch`; earlier-line ones don't.
-        if (otherIdx !== -1 && otherIdx < ownIdx) {
-            const otherLine = _lineColAt(markdown, otherIdx).line;
-            if (otherLine === raw.line)
-                return { line: raw.line, ch: raw.ch - otherLen };
-        }
-
-        return raw;
-    };
-
-    const anchor = cleanLineCh(anchorRaw, anchorIdx, focusIdx, FOCUS_SENTINEL.length);
-    const focus = cleanLineCh(focusRaw, focusIdx, anchorIdx, ANCHOR_SENTINEL.length);
-
-    return {
-        anchor: anchor ?? focus,
-        focus: focus ?? anchor,
-    };
+    const model = clean.split('\n');
+    const original = source.split(/\r\n?|\n/);
+    const projected = _project(anchor, model, original);
+    return { anchor: projected, focus: end === start ? projected : _project(focus, model, original) };
 }

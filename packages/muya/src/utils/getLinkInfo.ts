@@ -3,8 +3,8 @@ import { normalizeReferenceLabel } from '../inline/referenceLabel';
 
 export function bareLinkTarget(token: AutoLinkExtensionToken): string {
     if (token.linkType === 'www')
-        return 'http://' + token.www;
-    return token.linkType === 'url' ? token.url : 'mailto:' + token.email;
+        return `http://${token.www}`;
+    return token.linkType === 'url' ? token.url : `mailto:${token.email}`;
 }
 
 export function linkTarget(token: Token, labels: Labels): string | undefined {
@@ -12,7 +12,7 @@ export function linkTarget(token: Token, labels: Labels): string | undefined {
         case 'auto_link_extension':
             return bareLinkTarget(token);
         case 'auto_link':
-            return token.isLink ? token.href : 'mailto:' + token.email;
+            return token.isLink ? token.href : `mailto:${token.email}`;
         case 'link':
             return token.href;
         case 'reference_link':

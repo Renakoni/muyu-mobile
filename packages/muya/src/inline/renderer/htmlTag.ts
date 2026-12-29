@@ -121,7 +121,7 @@ export default function htmlTag(
         : '';
 
     if (isLiteralHtml(token) || (this.environment.disableHtml
-        && !/^(?:a|abbr|b|br|cite|code|del|em|i|img|ins|kbd|mark|ruby|rt|s|samp|small|span|strong|sub|sup|u)$/.test(tag))) {
+        && !/^(?:[abisu]|abbr|br|cite|code|del|em|img|ins|kbd|mark|ruby|rt|samp|small|span|strong|sub|sup)$/.test(tag))) {
         return [h(`span.${CLASS_NAMES.MU_HTML_TAG}`, this.highlight(h, block, start, end, token))];
     }
 

@@ -34,7 +34,7 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
     }
     if (!message || typeof message !== 'object' || !('instanceId' in message)
       || message.instanceId !== instanceId) return
-    const { requestId, type, protocol: version, markdown, imageBase, command, revision } = message as Record<string, unknown>
+    const { requestId, type, protocol: version, markdown, imageBase, locale, command, revision } = message as Record<string, unknown>
     if (typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || requestId <= lastRequestId) {
       return send('error', { code: 'INVALID_REQUEST_ID' })
     }
@@ -46,9 +46,10 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
       if (type === 'open') {
         if (editor) return fail('ALREADY_OPEN')
         if (typeof markdown !== 'string') return fail('INVALID_MARKDOWN')
+        if (locale !== undefined && typeof locale !== 'string') return fail('INVALID_ARGUMENT')
         if (imageBase !== undefined && (typeof imageBase !== 'string' || !/^\/muyu-images\/[\w-]+\/$/.test(imageBase)))
           return fail('INVALID_ARGUMENT')
-        editor = openEditor(root, markdown, state => send('changed', state), send, imageBase)
+        editor = openEditor(root, markdown, state => send('changed', state), send, imageBase, locale)
       } else if (!editor) {
         return fail('NOT_OPEN')
       } else if (type === 'snapshot') {
