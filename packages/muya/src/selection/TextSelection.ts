@@ -16,6 +16,7 @@ import {
     getNodeAndOffset,
     lineAtPoint,
     resolveEndpoint,
+    resolveRangeEdge,
 } from './dom';
 import { SelectionDirection } from './types';
 
@@ -154,8 +155,17 @@ class TextSelection {
         if (!anchorNode || !focusNode)
             return null;
 
-        const anchor = resolveEndpoint(anchorNode, anchorOffset);
-        const focus = resolveEndpoint(focusNode, focusOffset);
+        let anchor = resolveEndpoint(anchorNode, anchorOffset);
+        let focus = resolveEndpoint(focusNode, focusOffset);
+        if ((!anchor || !focus) && !selection.isCollapsed && selection.rangeCount) {
+            const range = selection.getRangeAt(0);
+            const root = this._muya.domNode;
+            if (!root.contains(range.commonAncestorContainer))
+                return null;
+            const forward = range.startContainer === anchorNode && range.startOffset === anchorOffset;
+            anchor ??= resolveRangeEdge(root, range, forward);
+            focus ??= resolveRangeEdge(root, range, !forward);
+        }
 
         if (!anchor || !focus)
             return null;

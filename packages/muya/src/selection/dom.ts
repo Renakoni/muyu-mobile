@@ -61,6 +61,22 @@ export function resolveEndpoint(node: Node, offset: number): IAnchorFocusInfo | 
     };
 }
 
+// System selections can end in a control such as a footnote backlink. Look
+// inward for the first or last selected content, skipping unrelated subtrees.
+export function resolveRangeEdge(root: HTMLElement, range: Range, start: boolean) {
+    const walker = root.ownerDocument.createTreeWalker(root, NodeFilter.SHOW_ELEMENT, {
+        acceptNode(node) {
+            if (!range.intersectsNode(node))
+                return NodeFilter.FILTER_REJECT;
+            return node instanceof HTMLElement && isContentDOM(node)
+                ? NodeFilter.FILTER_ACCEPT
+                : NodeFilter.FILTER_SKIP;
+        },
+    });
+    const edge = start ? walker.firstChild() : walker.lastChild();
+    return edge && resolveEndpoint(edge, start ? 0 : edge.childNodes.length);
+}
+
 function textLengthBeforeChild(element: Node, index: number): number {
     const children = element.childNodes;
     const end = Math.min(index, children.length);
