@@ -1,8 +1,6 @@
-import type Content from '../block/base/content';
-import type { ScrollPage } from '../block/scrollPage';
+import type { TBlockPath } from '../block/types';
 import type { TState } from '../state/types';
-import type { ITextSelectionState } from './types';
-import { contentPath } from './state';
+import type { ISelectionEndpoint, ITextSelectionState } from './types';
 import { SelectionType } from './types';
 
 // Zero-based source-mode line and character coordinates.
@@ -72,63 +70,36 @@ export function injectSentinels(
     return lines.join('\n');
 }
 
-interface ISentinelHit {
-    block: Content;
-    offset: number;
-}
-
-// Find a marker without mutating the transient tree; offsets exclude that marker.
-function _findSentinel(scrollPage: ScrollPage, sentinel: string): ISentinelHit | null {
-    let hit: ISentinelHit | null = null;
-
-    scrollPage.depthFirstTraverse((node) => {
-        if (hit || !node.isContent())
-            return;
-
-        const idx = node.text.indexOf(sentinel);
-        if (idx > -1)
-            hit = { block: node, offset: idx };
-    });
-
-    return hit;
-}
-
-// Return sentinel-free paths and offsets, or null when neither endpoint resolves.
-// Do not retain block references: the caller replaces the transient tree immediately.
-export function resolveSentinelCursor(scrollPage: ScrollPage): ITextSelectionState | null {
-    const anchorHit = _findSentinel(scrollPage, ANCHOR_SENTINEL);
-    const focusHit = _findSentinel(scrollPage, FOCUS_SENTINEL);
-
-    if (!anchorHit && !focusHit)
-        return null;
-
-    const anchor = anchorHit ?? focusHit!;
-    const focus = focusHit ?? anchorHit!;
-
-    let anchorOffset = anchor.offset;
-    let focusOffset = focus.offset;
-
-    // When both sentinels live in the same block, the second one's recorded
-    // offset is shifted by the first sentinel's length. Normalize so both
-    // offsets are expressed against the sentinel-free text.
-    if (anchor.block === focus.block) {
-        if (anchorOffset <= focusOffset)
-            focusOffset = Math.max(focusOffset - ANCHOR_SENTINEL.length, anchorOffset);
-        else
-            anchorOffset = Math.max(anchorOffset - FOCUS_SENTINEL.length, focusOffset);
+// Read both endpoints from a temporary parse. The live view, history and
+// heading IDs never see marker text. Offsets refer to the clean document.
+export function resolveSentinelCursor(state: TState[]): ITextSelectionState | null {
+    let anchor: ISelectionEndpoint | null = null;
+    let focus: ISelectionEndpoint | null = null;
+    function visit(text: string, path: TBlockPath) {
+        const a = text.indexOf(ANCHOR_SENTINEL);
+        const f = text.indexOf(FOCUS_SENTINEL);
+        if (a >= 0)
+            anchor = { path, offset: f >= 0 && f < a ? a - FOCUS_SENTINEL.length : a };
+        if (f >= 0)
+            focus = { path, offset: a >= 0 && a < f ? f - ANCHOR_SENTINEL.length : f };
     }
-
-    return {
-        kind: SelectionType.TEXT,
-        anchor: {
-            offset: anchorOffset,
-            path: contentPath(anchor.block),
-        },
-        focus: {
-            offset: focusOffset,
-            path: contentPath(focus.block),
-        },
-    };
+    function walk(nodes: TState[], prefix: TBlockPath) {
+        for (const [i, node] of nodes.entries()) {
+            if (anchor && focus)
+                return;
+            if ('children' in node)
+                walk(node.children, [...prefix, i, 'children']);
+            else {
+                visit(node.text, [...prefix, i, 'text']);
+                if (node.name === 'code-block')
+                    visit(node.meta.lang, [...prefix, i, 'meta', 'lang']);
+            }
+        }
+    }
+    walk(state, []);
+    if (!anchor && !focus)
+        return null;
+    return { kind: SelectionType.TEXT, anchor: anchor ?? focus!, focus: focus ?? anchor! };
 }
 
 // Mutate the supplied state at a text path with a clamped offset.

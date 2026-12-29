@@ -1209,24 +1209,16 @@ export class Muya {
      * Restore a source-mode line/ch cursor without changing the document or
      * undo history. Returns false when the cursor cannot be resolved.
      */
-    setCursorByOffset(indexCursor: IIndexCursor): boolean {
+    setCursorByOffset(indexCursor: IIndexCursor, source?: string): boolean {
         const { scrollPage } = this.editor;
         if (!scrollPage)
             return false;
 
-        const cleanMarkdown = this.getMarkdown();
-        const sentinelMarkdown = injectSentinels(cleanMarkdown, indexCursor);
+        const sentinelMarkdown = injectSentinels(source ?? this.getMarkdown(), indexCursor);
         if (sentinelMarkdown == null)
             return false;
 
-        // The tree has no source-line map; a synchronous sentinel rebuild resolves it
-        // without an intermediate paint. setContent clears history, so preserve it here.
-        const savedHistory = this.getHistory();
-
-        this.editor.setContent(sentinelMarkdown);
-        const cursor = resolveSentinelCursor(this.editor.scrollPage!);
-        this.editor.setContent(cleanMarkdown);
-        this.setHistory(savedHistory);
+        const cursor = resolveSentinelCursor(this.editor.jsonState.markdownToState(sentinelMarkdown));
 
         if (!cursor)
             return false;
