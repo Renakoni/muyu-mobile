@@ -45,6 +45,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     preserveSource: true,
     resolveImageSrc: images.resolve,
     disableHtml: true,
+    disablePlantuml: true,
     footnote: true,
     highlightSyntax: true,
     hideQuickInsertHint: true,

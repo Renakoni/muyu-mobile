@@ -65,6 +65,8 @@
 
 ## 图片与导出
 
+离线页在本机渲染 Mermaid、Vega-Lite、流程图和时序图。PlantUML 需要远程服务，移动会话通过 Muya 的 `disablePlantuml` 选项将它保留为普通代码块。阅读时可查找和复制源码，页面不会将图表内容拼入外部图片地址。打印 HTML 保留图表源码。
+
 宿主可在 `open` 增加 `imageBase`，例如 `"/muyu-images/ce8c-95ba/"`。每次挂载换一个不透明标识（字母、数字、下划线或短横线）。显示路径为同源的 `imageBase + encodeURIComponent(src)`。仅允许当前文稿的托管引用和安全相对路径。宿主解一层编码，核对实例、原引用、授权和图片类型。新授权后调用 `reloadImages`，保留正文、选区和修订。缺省不请求附件。内嵌位图可离线显示。
 
 读者轻触后页面发 `type:"link"` 与 `href`，或 `type:"image"` 与原文引用 `src`。编辑态普通点击定位或选图，工具栏可从 `state.href` 读取光标处的外链。宿主只接受可信主框架、当前实例的消息，并复核目标。可外跳的协议为 HTTP、HTTPS、mailto 和 tel。嵌入链接的图片优先触发外层链接。源码模式不外跳。
