@@ -25,6 +25,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   const target = document.createElement('div')
   root.replaceChildren(target)
   const images = imagePort(imageBase)
+  const started = performance.now()
   const editor = new Muya(target, {
     markdown: markdown.replace(/\r\n?/g, '\n'),
     resolveImageSrc: images.resolve,
@@ -35,6 +36,10 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     wrapCodeBlocks: true,
   })
   try {
+    // Keep the cost of parsing and constructing the model separate from
+    // the initial view in browser traces, without recording document data.
+    performance.clearMeasures('muyu-model')
+    performance.measure('muyu-model', { start: started })
     editor.init({ focus: false, progressive: true })
   } catch (error) {
     editor.destroy()
@@ -46,6 +51,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   let cachedMarkdown: string | undefined = markdown
   let source: ReturnType<typeof enterSource> | undefined
   const search = createSearch(editor)
+  let searchId = 0
   const mode = () => source ? 'source' : editor.isReadOnly ? 'read' : 'edit'
   const content = () => cachedMarkdown ??= editor.getMarkdown()
   let pendingComposition = false
@@ -137,6 +143,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   function changeMode(next: unknown) {
     if (next !== 'edit' && next !== 'read' && next !== 'source') throw new CommandError('INVALID_ARGUMENT')
     if (mode() === next) return
+    searchId++
     search.clear(revision, source)
     lastSelection = ''
     if (next === 'source') {
@@ -181,15 +188,31 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
         })
       }
       if (name === 'search' || name === 'find' || name === 'replace') {
-        const result = search.run(name, args, revision, source)
-        publish()
-        return result
+        const id = ++searchId
+        const run = () => {
+          const result = search.run(name, args, revision, source)
+          publish()
+          return result
+        }
+        const pending = !source && name === 'search' && args.query ? editor.pendingMount : null
+        if (!pending) return run()
+        // Never block input and snapshots to render a long document for a
+        // query that may already have changed by the time it can be answered.
+        const expected = revision
+        return pending.then(complete => {
+          if (!complete || disposed || id !== searchId) throw new CommandError('STALE_SEARCH')
+          editor.flush()
+          if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')
+          if (revision !== expected) throw new CommandError('STALE_REVISION')
+          return run()
+        })
       }
       if (!source && name === 'outline') {
         return { items: editor.getTOC().map(({ slug, lvl, content }) => ({ id: slug, level: lvl, text: content })) }
       }
       if (!source && name === 'jump') {
         if (typeof args.id !== 'string') throw new CommandError('INVALID_ARGUMENT')
+        searchId++
         if (!editor.revealHeading(args.id)) throw new CommandError('HEADING_NOT_FOUND')
         root.dispatchEvent(new Event('muyu-navigate'))
         return

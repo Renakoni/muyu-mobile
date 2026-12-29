@@ -153,8 +153,8 @@ class TreeNode implements ILinkedNode {
         if (this.blockName === 'language-input')
             return parent.lastContentInDescendant();
 
-        if (parent.isOutMostBlock && !parent.next)
-            this.scrollPage?.finishMount();
+        if (parent.isOutMostBlock && !parent.next && this.scrollPage?.isMounting)
+            this.scrollPage.finishMount(this.scrollPage.length());
 
         // Walk next siblings, skipping empty containers with no content
         // descendant so the caret can cross them instead of getting stuck (#4644).

@@ -36,6 +36,23 @@ export function stableSlug(block: Parent | TState): string {
     return slug;
 }
 
+export function resolveHeading(muya: Muya, slug: string): Parent | null {
+    const page = muya.editor.scrollPage;
+    if (!page)
+        return null;
+    for (const block of page.children.iterator()) {
+        if (block.isParent() && slugCache.get(block) === slug)
+            return block;
+    }
+    for (const { state, index } of page.pendingHeadings()) {
+        if (slugCache.get(state) === slug) {
+            const block = page.queryBlock([index]);
+            return block?.isParent() ? block : null;
+        }
+    }
+    return null;
+}
+
 export function getTOC(muya: Muya): ITocItem[] {
     const { scrollPage } = muya.editor;
     if (!scrollPage)
@@ -80,7 +97,7 @@ export function getTOC(muya: Muya): ITocItem[] {
         const head = block.children.head as Content | null;
         add(blockName, head?.text ?? '', block.meta.level, stableSlug(block));
     }
-    for (const state of scrollPage.pendingHeadings())
+    for (const { state } of scrollPage.pendingHeadings())
         add(state.name, state.text, state.meta.level, stableSlug(state));
 
     return items;
