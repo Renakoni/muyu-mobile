@@ -15,6 +15,17 @@ root.addEventListener('click', event => {
   if (event.target instanceof Element && event.target.closest('a')) event.preventDefault()
 }, true)
 
+// On first open the keyboard stays closed. A page-wide Select All skips an
+// unfocused editing host, so focus it before the browser handles the shortcut.
+document.addEventListener('keydown', event => {
+  if (event.target !== document.body || event.defaultPrevented || event.isComposing || root.hasAttribute('data-composing')
+    || event.ctrlKey === event.metaKey || event.shiftKey || event.altKey || event.key.toLowerCase() !== 'a') return
+  const anchor = getSelection()?.anchorNode
+  if (anchor && anchor !== document.body && !root.contains(anchor)) return
+  root.querySelector<HTMLElement>(':scope > [contenteditable="true"]:not([hidden]), :scope > textarea')
+    ?.focus({ preventScroll: true })
+})
+
 // A model-driven edit (paste, undo, redo) can move the caret without native scrolling.
 const viewport = window.visualViewport
 const viewportHeight = () => viewport?.height ?? window.innerHeight

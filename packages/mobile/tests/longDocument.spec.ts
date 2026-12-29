@@ -178,6 +178,38 @@ test('native Select All during loading copies the tail and can undo a full cut',
   }
 })
 
+for (const mode of ['edit', 'read']) {
+  test(`keyboard Select All works before focus in ${mode} mode and leaves other inputs alone`, async ({ page }) => {
+    await page.goto(origin + '/index.html')
+    const host = await connect(page)
+    await page.clock.install()
+    await page.clock.pauseAt(new Date(Date.now() + 60_000))
+    await host.evaluate((h, { markdown, mode }) => {
+      h.request('open', { markdown })
+      h.command('mode', { mode })
+      const input = document.body.appendChild(document.createElement('input'))
+      input.value = '搜索'
+      input.focus()
+    }, { markdown, mode })
+    await page.keyboard.press('Control+a')
+    const field = page.locator('body > input')
+    expect(await field.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])).toEqual([0, 2])
+    expect(await page.locator('h2').count()).toBe(0)
+    await field.evaluate(el => {
+      el.remove()
+      getSelection()!.removeAllRanges()
+    })
+    await page.keyboard.press('Control+a')
+    expect(await page.evaluate(() => getSelection()!.toString())).toContain('最后一行')
+    const text = await page.evaluate(() => {
+      const clipboardData = new DataTransfer()
+      document.dispatchEvent(new ClipboardEvent('copy', { clipboardData, cancelable: true }))
+      return clipboardData.getData('text/plain')
+    })
+    expect(text).toBe(markdown)
+  })
+}
+
 test('source edits and history keep the first paragraph editable while the tail is loading', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
