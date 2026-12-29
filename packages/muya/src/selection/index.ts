@@ -517,10 +517,10 @@ class Selection {
         return '';
     }
 
-    selectAll(): void {
+    selectAll(scope: 'context' | 'document' = 'context'): void {
         if (this.type === SelectionType.IMAGE)
             this.clear();
-        if (this._muya.isReadOnly) {
+        if (scope === 'document' || this._muya.isReadOnly) {
             this._table.clear();
             this._text.selectAllContent();
             this.syncTextSelection();

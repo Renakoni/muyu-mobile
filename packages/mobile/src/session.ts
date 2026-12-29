@@ -1,10 +1,11 @@
 import { Muya } from '@muyajs/core'
 import { CommandError, edit, selectionInfo, setStyle } from './commands'
+import { createSearch } from './search'
 import { enterSource } from './source'
 
 export const commands = [
   'focus', 'blur', 'undo', 'redo', 'state', 'selectAll', 'insertText', 'softBreak',
-  'format', 'paragraph', 'table', 'style', 'mode',
+  'format', 'paragraph', 'table', 'style', 'mode', 'search', 'find', 'replace', 'outline', 'jump',
 ]
 
 export interface EditorState {
@@ -40,6 +41,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   // Unedited input may contain noncanonical tables, line endings or no final newline.
   let cachedMarkdown: string | undefined = markdown
   let source: ReturnType<typeof enterSource> | undefined
+  const search = createSearch(editor)
   const mode = () => source ? 'source' : editor.isReadOnly ? 'read' : 'edit'
   const content = () => cachedMarkdown ??= editor.getMarkdown()
   let pendingComposition = false
@@ -120,6 +122,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   function changeMode(next: unknown) {
     if (next !== 'edit' && next !== 'read' && next !== 'source') throw new CommandError('INVALID_ARGUMENT')
     if (mode() === next) return
+    search.clear(revision, source)
     lastSelection = ''
     if (next === 'source') {
       source = enterSource(editor, content(), publish)
@@ -148,6 +151,19 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
       if (args.selectionToken !== undefined && args.selectionToken !== token())
         throw new CommandError('STALE_SELECTION')
       if (name === 'state') return toolbar()
+      if (name === 'search' || name === 'find' || name === 'replace') {
+        const result = search.run(name, args, revision, source)
+        publish()
+        return result
+      }
+      if (!source && name === 'outline') {
+        return { items: editor.getTOC().map(({ slug, lvl, content }) => ({ id: slug, level: lvl, text: content })) }
+      }
+      if (!source && name === 'jump') {
+        if (typeof args.id !== 'string') throw new CommandError('INVALID_ARGUMENT')
+        if (!editor.revealHeading(args.id)) throw new CommandError('HEADING_NOT_FOUND')
+        return
+      }
       if (name === 'mode') changeMode(args.mode)
       else if (source) source.command(name, args)
       else if (name === 'blur') editor.blur()

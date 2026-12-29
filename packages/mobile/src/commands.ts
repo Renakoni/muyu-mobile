@@ -45,8 +45,9 @@ export function edit(editor: Muya, name: string, args: Record<string, unknown>) 
   switch (name) {
     case 'undo':
     case 'redo':
-    case 'selectAll':
       return editor[name]()
+    case 'selectAll':
+      return editor.selectAll('document')
     case 'softBreak':
       if (!editor.insertLineBreak()) throw new CommandError('NO_SELECTION')
       return

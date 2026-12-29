@@ -37,6 +37,7 @@ import {
 } from './selection/offsetCursor';
 import { createTextSelectionState } from './selection/state';
 import { SelectionType } from './selection/types';
+import { stableSlug } from './state/getTOC';
 import { atxHeadingBody, atxHeadingBodyRange } from './state/headings';
 import { isAnyListState, isAtxHeadingState, isCodeBlockState, isSetextHeadingState, markdownListMarker } from './state/types';
 import { ChangeSource } from './types';
@@ -315,6 +316,23 @@ export class Muya {
         return this.editor.jsonState.getTOC();
     }
 
+    /** Resolve a live outline ID without moving the editing selection. */
+    revealHeading(slug: string): boolean {
+        const page = this.editor.scrollPage;
+        if (!page)
+            return false;
+        for (const block of page.children.iterator()) {
+            if (block.blockName !== 'atx-heading' && block.blockName !== 'setext-heading')
+                continue;
+            if (block.isParent() && stableSlug(block) === slug && block.domNode) {
+                revealBlock(block);
+                block.domNode.scrollIntoView({ block: 'start' });
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Capture transient section folds before switching documents. */
     getHeadingFoldState(): IHeadingFoldState[] {
         return this.editor.scrollPage ? getHeadingFoldState(this.editor.scrollPage) : [];
@@ -503,8 +521,8 @@ export class Muya {
         this.options.focusMode = focusMode;
     }
 
-    selectAll() {
-        this.editor.selection.selectAll();
+    selectAll(scope: 'context' | 'document' = 'context') {
+        this.editor.selection.selectAll(scope);
     }
 
     insertText(text: string) {
