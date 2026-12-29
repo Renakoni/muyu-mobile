@@ -1,3 +1,4 @@
+import { getCursorCoords } from '@muyajs/core'
 import { mount, openEditor, type HostPort } from './index'
 import sample from '../../../fixtures/roundtrip.md?raw'
 import './page.css'
@@ -27,11 +28,8 @@ function revealCaret(beforeResize?: number) {
     || !(document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable)
     || root.hasAttribute('data-composing')
     || !root.contains(document.activeElement) || (viewport && viewport.scale !== 1)) return
-  const node = selection.focusNode
-  // A collapsed range in an empty paragraph has no box. The empty line does.
-  const caret = node instanceof Element && !node.hasChildNodes() ? node : selection.getRangeAt(0)
-  const rect = caret.getBoundingClientRect()
-  if (!rect.height) return
+  const rect = getCursorCoords()
+  if (!rect?.height) return
   const top = viewport?.offsetTop ?? 0
   const height = viewportHeight()
   // The reader may have scrolled away before opening a panel. Only follow

@@ -10,10 +10,13 @@ export function getCursorCoords(preferEnd = false): DOMRect | null {
         if (range.getClientRects) {
             let rects: DOMRectList | null = range.getClientRects();
             if (rects.length === 0) {
-                rects
-                    = range.startContainer && isElement(range.startContainer)
-                        ? range.startContainer.getClientRects()
-                        : null;
+                const node = range.startContainer;
+                // Chromium gives a trailing line break its own line box but
+                // returns no range rect for the caret inside its newline.
+                if (isElement(node))
+                    rects = node.getClientRects();
+                else if (range.collapsed && node.textContent === '\n')
+                    rects = node.parentElement?.getClientRects() ?? null;
             }
 
             // Chromium exposes both sides of a soft wrap for a collapsed
