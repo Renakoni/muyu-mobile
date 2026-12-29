@@ -39,6 +39,7 @@
 | command | 参数及行为 |
 | --- | --- |
 | `state` | 返回工具栏状态。页面还会在聚焦、选区或文稿变化后推送 `type:"state"`，不含正文 |
+| `style` | 可选 `fontSize`（正数，已含系统缩放的 CSS 像素）、`lineHeight`（倍数 ≥ 1）、`dark`（布尔）、`background`、`foreground`、`accent`（`#RRGGBB`）。可在组词中更新，不重建文稿 |
 | `focus`、`blur`、`selectAll` | 恢复或释放键盘焦点，按当前块、表格或全文选取 |
 | `undo`、`redo` | 在当前文稿历史中移动 |
 | `insertText`、`softBreak` | 用字符串 `text` 替换选区，或按 Shift+Enter 规则换行 |

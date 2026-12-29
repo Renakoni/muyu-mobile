@@ -2,7 +2,7 @@ import { Muya, SelectionType } from '@muyajs/core'
 
 export const commands = [
   'focus', 'blur', 'undo', 'redo', 'state', 'selectAll', 'insertText', 'softBreak',
-  'format', 'paragraph', 'table',
+  'format', 'paragraph', 'table', 'style',
 ]
 
 const formats = ['strong', 'em', 'del', 'inline_code', 'inline_math', 'mark', 'clear']
@@ -13,6 +13,20 @@ const blocks = [
 ]
 
 export class CommandError extends Error {}
+
+function setStyle(root: HTMLElement, editor: Muya, args: Record<string, unknown>) {
+  const { fontSize, lineHeight, dark, foreground, background, accent } = args
+  if ((fontSize !== undefined && (typeof fontSize !== 'number' || !Number.isFinite(fontSize) || fontSize <= 0))
+    || (lineHeight !== undefined && (typeof lineHeight !== 'number' || !Number.isFinite(lineHeight) || lineHeight < 1))
+    || (dark !== undefined && typeof dark !== 'boolean')
+    || [foreground, background, accent].some(color => color !== undefined
+      && (typeof color !== 'string' || !/^#[\da-f]{6}$/i.test(color)))) throw new CommandError('INVALID_ARGUMENT')
+  if (dark !== undefined) root.toggleAttribute('data-dark', dark)
+  if (typeof foreground === 'string') root.style.setProperty('--ink', foreground)
+  if (typeof background === 'string') root.style.setProperty('--paper', background)
+  if (typeof accent === 'string') root.style.setProperty('--accent', accent)
+  editor.setOptions({ fontSize: fontSize ?? editor.options.fontSize, lineHeight: lineHeight ?? editor.options.lineHeight })
+}
 
 function selectionInfo(editor: Muya) {
   const selected = editor.getSelection()
@@ -167,6 +181,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
       return { ...state(), markdown: cachedMarkdown }
     },
     command(name: string, args: Record<string, unknown> = {}) {
+      if (name === 'style') return setStyle(root, editor, args)
       if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')
       editor.flush()
       if (args.selectionToken !== undefined && args.selectionToken !== token())
@@ -186,6 +201,8 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
       editor.domNode.removeEventListener('compositionstart', composition, true)
       editor.domNode.removeEventListener('compositionend', composition)
       editor.destroy()
+      root.removeAttribute('data-dark')
+      for (const key of ['--paper', '--ink', '--accent']) root.style.removeProperty(key)
     },
   }
 }
