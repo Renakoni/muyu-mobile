@@ -2,7 +2,11 @@
 
 执行 `pnpm install --frozen-lockfile`、`pnpm test`、`pnpm archive`。测试用受限的本地资源映射加载生产包。归档不重新构建，核对包版本、内核版本、协议、许可和全部资源摘要，拒绝源码映射和未支持的文件类型，随后写出 ZIP。不同工具版本可能产生不同的压缩字节，三个宿主可直接复用同一归档。
 
-分发时固定来自可信构建的 ZIP 摘要。将内容解压到本地资源根下，按 `manifest.json` 的 `entry` 加载 `index.html`，只允许映射清单内的资源。保留 `licenses/` 中的 Muya、字体、Unicode 和依赖声明。清单中的 `version` 是离线包版本，`coreVersion` 是 Muya 包版本，`protocol` 是通信协议版本。每个 `assets` 键为相对路径，值为文件原始字节的 SHA-256 小写十六进制。按键升序将对象序列化为无空白的 UTF-8 JSON，再取 SHA-256 得到 `digest`。清单本身不在 `assets` 内。
+分发时固定来自可信构建的 ZIP 摘要。将内容解压到本地资源根下，按 `manifest.json` 的 `entry` 加载 `index.html`，只允许映射清单内的资源。保留 `licenses/` 中的 Muya、字体、Unicode 和依赖声明。构建工具生成的依赖列表不能为空，缺少许可正文的依赖需在 `Additional.txt` 中按名称和版本补充声明。
+
+清单中的 `version` 是离线包版本，`coreVersion` 是 Muya 包版本，`protocol` 是通信协议版本。每个 `assets` 键为相对路径，值为文件原始字节的 SHA-256 小写十六进制。清单按键升序写入资源，宿主将该对象按此顺序序列化为无空白的 UTF-8 JSON，再取 SHA-256 得到 `digest`。清单本身不在 `assets` 内。`assets/` 下只放一层文件，文件名仅使用 ASCII 字母、数字、下划线、短横线和句点，不能以句点开头，保证各端按原路径取到资源。
+
+归档后运行 `python -B -m unittest discover -s packages/mobile/tests -p test_archive.py -v`，验证打包失败场景、ZIP 摘要和解压后每个文件与测试页面的一致性。
 
 ## 从打开到关闭
 
