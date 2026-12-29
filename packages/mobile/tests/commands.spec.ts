@@ -126,11 +126,35 @@ test('task controls belong to the current document and follow read-only mode aft
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '新稿' })
   expect(errors).toEqual([])
   await host.evaluate(h => { h.command('undo'); h.command('mode', { mode: 'read' }) })
-  await task.click()
+  await expect(task).toBeDisabled()
+  const box = (await task.boundingBox())!
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
   await expect(task).toBeChecked()
   await host.evaluate(h => h.command('mode', { mode: 'edit' }))
   await task.click()
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '- [ ] 春游\n' })
+})
+
+test('task controls use their own text and the gutter next to it', async ({ page }) => {
+  const host = await open(page, '- [ ] 春游\n    - [ ] 带伞\n- [ ] 午餐\n')
+  const tasks = page.getByRole('checkbox')
+  await expect(tasks.nth(0)).toHaveAccessibleName('春游')
+  await expect(tasks.nth(1)).toHaveAccessibleName('带伞')
+  const label = page.getByText('午餐', { exact: true })
+  const line = (await label.boundingBox())!
+  // The finger is in the marker gutter, just outside the painted circle.
+  await page.touchscreen.tap(line.x - 4, line.y + line.height / 2)
+  await expect(tasks.nth(2)).toBeChecked()
+  await expect(tasks.nth(1)).not.toBeChecked()
+  await host.evaluate(h => h.command('insertText', { text: '准备' }))
+  await expect(tasks.nth(2)).toHaveAccessibleName('准备午餐')
+  await host.evaluate(h => h.command('undo'))
+  await expect(tasks.nth(2)).toHaveAccessibleName('午餐')
+  // Converting the first paragraph replaces the node referenced by the checkbox.
+  await host.evaluate(h => h.command('paragraph', { block: 'heading 1' }))
+  await expect(tasks.nth(2)).toHaveAccessibleName('# 午餐')
+  await host.evaluate(h => h.command('undo'))
+  await expect(tasks.nth(2)).toHaveAccessibleName('午餐')
 })
 
 test('table edits keep a live caret across undo and deleting the only table', async ({ page }) => {

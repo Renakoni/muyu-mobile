@@ -3,7 +3,7 @@ import type { ITaskListItemMeta, ITaskListItemState } from '../../../state/types
 import type { TBlockPath } from '../../types';
 import type TaskListCheckbox from '../taskListCheckbox';
 import { CLASS_NAMES } from '../../../config';
-import { mixins } from '../../../utils';
+import { getUniqueId, mixins } from '../../../utils';
 import { LinkedList } from '../../base/linkedList/linkedList';
 import Parent from '../../base/parent';
 import IContainerQueryBlock from '../../mixins/containerQueryBlock';
@@ -56,6 +56,22 @@ class TaskListItem extends Parent {
             path.push('meta', 'checked');
 
             this.transactions.replaceOperation(path, oldCheckStatus, checked);
+        }
+    }
+
+    override refreshChildPresentation(foldChanged = false) {
+        super.refreshChildPresentation(foldChanged);
+        // A reference follows edits without copying task text or including subtasks.
+        const control = this.attachments.head?.domNode;
+        if (!control)
+            return;
+        const label = this.firstContentInDescendant()?.domNode;
+        if (label) {
+            label.id ||= getUniqueId();
+            control.setAttribute('aria-labelledby', label.id);
+        }
+        else {
+            control.removeAttribute('aria-labelledby');
         }
     }
 

@@ -8,7 +8,7 @@ import type Parent from './parent';
 import { BLOCK_DOM_PROPERTY, CLASS_NAMES } from '../../config';
 import { ChangeSource } from '../../types';
 import { createDomNode } from '../../utils/dom';
-import { isHiddenByFold, refreshFoldVisibility } from '../folding';
+import { isHiddenByFold } from '../folding';
 
 class TreeNode implements ILinkedNode {
     prev: Nullable<TreeNode> = null;
@@ -259,7 +259,7 @@ class TreeNode implements ILinkedNode {
         this.parent = null;
         this.domNode?.remove();
         this.domNode?.classList.remove(CLASS_NAMES.MU_FOLDED_CONTENT);
-        refreshFoldVisibility(parent);
+        parent.refreshChildPresentation();
 
         return this;
     }

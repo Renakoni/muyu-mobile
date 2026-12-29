@@ -97,6 +97,10 @@ class Parent extends TreeNode {
         return this.children.find(offset);
     }
 
+    refreshChildPresentation(foldChanged = false) {
+        refreshFoldVisibility(this, foldChanged);
+    }
+
     append(...childrenAndSource: [...Parent[], ChangeSource]): void;
     append(...children: Parent[]): void;
     append(...args: unknown[]) {
@@ -118,7 +122,7 @@ class Parent extends TreeNode {
         });
 
         this.children.append(...children);
-        refreshFoldVisibility(this, children.some(node => isFoldableHeading(node) && node.folded));
+        this.refreshChildPresentation(children.some(node => isFoldableHeading(node) && node.folded));
 
         if (source === ChangeSource.User) {
             children.forEach((node) => {
@@ -198,7 +202,7 @@ class Parent extends TreeNode {
             refNode ? refNode.domNode! : null,
         );
 
-        refreshFoldVisibility(this, isFoldableHeading(newNode) && newNode.folded);
+        this.refreshChildPresentation(isFoldableHeading(newNode) && newNode.folded);
 
         if (source === ChangeSource.User) {
             const path = newNode._getJsonPath();
