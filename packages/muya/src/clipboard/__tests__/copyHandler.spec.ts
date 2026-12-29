@@ -92,7 +92,9 @@ describe('clipboard.copyHandler — skip empty clipboard writes', () => {
     });
 
     it('copyCodeContent: writes plain text when copyInfo is non-empty', () => {
-        const clipboard = new Clipboard({} as Muya);
+        // A previous image selection must not override the explicitly requested block.
+        const image = { imageInfo: { token: { raw: '![春](garden.jpg)' } } };
+        const clipboard = new Clipboard({ editor: { selection: { image } } } as unknown as Muya);
         clipboard.copyType = CopyType.COPY_CODE_CONTENT;
         clipboard.copyInfo = 'console.log("x")';
         const { event, setData } = makeEvent();

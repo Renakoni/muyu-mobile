@@ -112,6 +112,9 @@ class Code extends Parent {
             event.preventDefault();
             event.stopPropagation();
 
+            if (!this.muya.isBlockInDocument(this))
+                return;
+
             const codeContent = this.firstContentInDescendant();
 
             if (codeContent == null) {
@@ -126,7 +129,8 @@ class Code extends Parent {
                 return;
             const writer = this.muya.options.clipboardWriteText;
             if (!writer) {
-                editor.clipboard.copy(CopyType.COPY_CODE_CONTENT, codeContent.text);
+                const ok = editor.clipboard.copy(CopyType.COPY_CODE_CONTENT, codeContent.text);
+                showCopyFeedback(button, ok, 'Copy content', this.muya.i18n);
                 return;
             }
             void writer(codeContent.text).catch(() => false).then((ok) => {

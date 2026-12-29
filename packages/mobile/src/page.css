@@ -147,3 +147,53 @@ body {
   box-sizing: border-box;
   overflow-x: auto;
 }
+
+/* Keep the language field inside the scrolling block, beside the touch target. */
+#editor .mu-code-block {
+  padding-top: 0;
+}
+
+#editor .mu-code-block .mu-language-input {
+  position: static;
+  display: block;
+  width: calc(100% - 36px);
+  min-width: 0;
+  overflow-x: auto;
+  white-space: pre;
+  font-size: max(13px, 0.85em);
+  line-height: 44px;
+  color: var(--editor-color-50);
+  opacity: 1;
+  scrollbar-width: none;
+}
+
+#editor .mu-code-block.mu-active .mu-language-input:empty::after {
+  color: var(--editor-color-50);
+}
+
+#editor .mu-code-block::before,
+#editor .mu-code-block::after,
+#editor .mu-code-block .mu-code::after {
+  content: none;
+}
+
+#editor .mu-code-block > .mu-code-copy {
+  --icon-color: var(--editor-color-50);
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  opacity: 1;
+}
+
+#editor .mu-code-copy i.icon {
+  top: 14px;
+  left: 14px;
+}
+
+#editor .mu-code-copy[data-copy-feedback]::after {
+  top: 50%;
+  right: 100%;
+  bottom: auto;
+  transform: translateY(-50%);
+}
