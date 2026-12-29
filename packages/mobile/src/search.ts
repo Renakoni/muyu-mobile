@@ -7,14 +7,7 @@ type Source = ReturnType<typeof enterSource>
 const empty = { count: 0, index: -1 }
 
 function savePosition(editor: Muya, source?: Source) {
-  if (source) {
-    const { node } = source
-    const { selectionStart, selectionEnd, selectionDirection, scrollTop } = node
-    return () => {
-      node.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
-      node.scrollTop = scrollTop
-    }
-  }
+  if (source) return source.savePosition()
   const selection = editor.getSelectionState()
   const restoreScroll = rememberScroll(editor.domNode)
   return () => {

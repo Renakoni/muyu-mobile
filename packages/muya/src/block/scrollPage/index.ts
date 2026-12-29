@@ -183,13 +183,15 @@ export class ScrollPage extends Parent {
         this._cancelScheduledBatch();
         // A full-tree request can afford larger batches to avoid repeatedly
         // laying out all preceding siblings. Continue to yield between them.
-        const budget = this._completion ? 24 : 8;
+        const budget = this._completion && !this._staged ? 24 : 8;
         this.muya.runDocumentUpdate(() => this._appendBatch(performance.now() + budget));
         if (this.isMounting) {
             this._frame = requestAnimationFrame(this._mountFrame);
             // A newly created WebView may process messages for seconds before
             // its first paint. Keep images and pending searches moving meanwhile.
-            this._timer = window.setTimeout(this._mountFrame, 50);
+            // Detached rows need no paint. Let a waiting search continue in the
+            // next task, still yielding to input between small batches.
+            this._timer = window.setTimeout(this._mountFrame, this._completion && this._staged ? 0 : 50);
         }
         else {
             this.cancelMount();

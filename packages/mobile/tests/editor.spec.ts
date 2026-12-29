@@ -149,6 +149,38 @@ test('shrinking the viewport after scrolling away does not jump to the offscreen
   await expect.poll(() => readCaret(page)).toMatchObject({ text: '末行。', visible: true })
 })
 
+test('a shrinking source viewport follows the visible caret and respects manual scrolling', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 })
+  const markdown = '桥边散步\n'.repeat(19) + '这里\n' + '沿河走\n'.repeat(70)
+  const host = await open(page, markdown)
+  await host.evaluate(h => {
+    h.command('mode', { mode: 'source' })
+    const node = document.querySelector('textarea')!
+    const at = node.value.indexOf('这里')
+    node.setSelectionRange(at, at)
+    node.scrollTop = 0
+    // Some hosts report the same keyboard size twice before the next paint.
+    const viewport = window.visualViewport ?? window
+    viewport.addEventListener('resize', () => viewport.dispatchEvent(new Event('resize')), { once: true })
+  })
+  const source = page.locator('textarea')
+  await page.setViewportSize({ width: 360, height: 260 })
+  await expect.poll(() => source.evaluate(node => {
+    const css = getComputedStyle(node)
+    const line = parseFloat(css.lineHeight)
+    const y = parseFloat(css.paddingTop) + 20 * line - node.scrollTop
+    return y >= line && y <= node.clientHeight - 20
+  })).toBe(true)
+  await source.evaluate(node => {
+    node.dispatchEvent(new WheelEvent('wheel', { bubbles: true }))
+    node.scrollTop = 1100
+  })
+  await page.setViewportSize({ width: 360, height: 200 })
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  expect(await source.evaluate(node => node.scrollTop)).toBe(1100)
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown, revision: 0 })
+})
+
 test('long paste, undo and redo keep the insertion point in view', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
