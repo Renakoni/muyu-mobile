@@ -115,6 +115,59 @@ test('select all copies the complete final footnote in both editor and reader', 
   }
 })
 
+test('system Select All replaces the previous word even when the range ends on a footnote backlink', async ({ page }) => {
+  const markdown = 'See[^n]\n\n[^n]: First\n\n    Second\n'
+  const host = await open(page, markdown)
+  for (const mode of ['read', 'edit']) {
+    const result = await host.evaluate(async (h, mode) => {
+      h.command('mode', { mode })
+      if (mode === 'edit') h.command('focus')
+      const editor = document.querySelector('.mu-editor')!
+      const word = editor.querySelector('p .mu-plain-text')!.firstChild!
+      const selection = getSelection()!
+      selection.setBaseAndExtent(word, 0, word, 3)
+      await new Promise(resolve => requestAnimationFrame(resolve))
+      // The platform menu selects the rendered document, including controls.
+      document.execCommand('selectAll')
+      const selected = selection.toString()
+      const clipboardData = new DataTransfer()
+      editor.dispatchEvent(new ClipboardEvent(mode === 'edit' ? 'cut' : 'copy', {
+        clipboardData, bubbles: true, cancelable: true,
+      }))
+      const after = h.request('snapshot')?.markdown
+      if (mode === 'edit') h.command('undo')
+      return { selected, text: clipboardData.getData('text/plain'), after, restored: h.request('snapshot')?.markdown }
+    }, mode)
+    expect(result.selected).toContain('Second')
+    expect(result.text).toBe(markdown)
+    expect(result.after).toBe(mode === 'edit' ? '\n' : markdown)
+    expect(result.restored).toBe(markdown)
+  }
+})
+
+test('a backward range stops at its block edges and cutting a control cannot delete the previous selection', async ({ page }) => {
+  const markdown = 'lead\n\nSee[^n]\n\n[^n]: First\n\n    Second\n\ntrailer\n'
+  const host = await open(page, markdown)
+  const result = await host.evaluate(h => {
+    h.command('focus')
+    const body = document.querySelector('.mu-container')!
+    const selection = getSelection()!
+    const transfer = (type: 'copy' | 'cut') => {
+      const clipboardData = new DataTransfer()
+      body.dispatchEvent(new ClipboardEvent(type, { clipboardData, bubbles: true, cancelable: true }))
+      return clipboardData.getData('text/plain')
+    }
+    selection.setBaseAndExtent(body, 3, body, 1)
+    const copied = transfer('copy')
+    selection.selectAllChildren(body.querySelector('figure')!.lastElementChild!)
+    const cut = transfer('cut')
+    return { copied, cut, snapshot: h.request('snapshot') }
+  })
+  expect(result.copied).toBe('See[^n]\n\n[^n]: First\n\n    Second\n')
+  expect(result.cut).toBe('')
+  expect(result.snapshot).toMatchObject({ markdown, revision: 0 })
+})
+
 test('source mode follows the active occurrence across original blank lines and CRLF', async ({ page }) => {
   const original = '\r\n\r\n# 标题\r\n' + '重复段落🌱\r\n\r\n\r\n'.repeat(45) + '重复段落🌱'
   const host = await open(page, original)

@@ -139,8 +139,17 @@ class Selection {
     getSelectionState(): TSelectionState | null {
         if (!this._setting && (!this._state || this._state.kind === SelectionType.TEXT)) {
             const live = this._readNative();
-            if (live)
+            if (live) {
                 this._cacheText(live);
+            }
+            else if (this._state) {
+                // A non-text range inside the editor supersedes the cached
+                // word. Cutting just a control must not delete that word.
+                const root = this._muya.domNode;
+                const native = root.ownerDocument.getSelection();
+                if (native?.rangeCount && !native.isCollapsed && root.contains(native.getRangeAt(0).commonAncestorContainer))
+                    return null;
+            }
         }
         return this.cachedState;
     }
