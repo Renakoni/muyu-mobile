@@ -55,8 +55,8 @@
 | `reloadImages`、`export` | 重新读取图片，或按当前 `revision` 导出。见[图片与导出](#图片与导出) |
 | `undo`、`redo` | 在当前文稿历史中移动 |
 | `insertText`、`softBreak` | 用字符串 `text` 替换选区，或按 Shift+Enter 规则换行 |
-| `format` | `format` 取 `strong`、`em`、`del`、`inline_code`、`inline_math`、`mark` 或 `clear` |
-| `paragraph` | `block` 取 `paragraph`、`heading 1` 至 `heading 6`、`upgrade heading`、`degrade heading`、`blockquote`、`pre`、`hr`、`mathblock`、`ul-bullet`、`ol-order`、`ul-task`、`loose-list-item` 或 `reset-to-paragraph` |
+| `format` | `format` 取 `strong`、`em`、`u`、`del`、`sup`、`sub`、`inline_code`、`inline_math`、`mark` 或 `clear` |
+| `paragraph` | `block` 取 `paragraph`、`heading 1` 至 `heading 6`、`upgrade heading`、`degrade heading`、`blockquote`、`pre`、`hr`、`mathblock`、`html`、`front-matter`、`ul-bullet`、`ol-order`、`ul-task`、`loose-list-item` 或 `reset-to-paragraph`。HTML 块仅编辑源码，文首元数据最多插入一次 |
 | `table` | `action:"create"` 带整数 `rows`（含表头，至少 2 行）和 `columns`（至少 1 列）。已有表格支持 `rowAbove`、`rowBelow`、`columnLeft`、`columnRight`、`deleteRow`、`deleteColumn`、`deleteTable`、`alignLeft`、`alignCenter`、`alignRight`、`alignNone` |
 
 工具栏状态含 `revision`、`pendingComposition`、`mode`、`focused`、`canUndo`、`canRedo`、`block`、`inTable`、`activeFormats`、`selection`（`none`、`caret`、`text`、`image` 或 `table`）及整数 `selectionToken`。打开异步面板前取一次 `state`，返回时仅在相同实例下将原令牌附在插入命令上。选区或修订已变时返回 `STALE_SELECTION`，让用户重新选择。

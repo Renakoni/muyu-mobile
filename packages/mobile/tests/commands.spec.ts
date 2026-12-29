@@ -51,6 +51,48 @@ test('native formatting follows the selection, updates the toolbar and undoes in
   expect(history[2]).toMatchObject({ canUndo: false, canRedo: true })
 })
 
+test('tag formats expose the same toolbar state as Markdown marks and toggle after blur', async ({ page }) => {
+  const host = await open(page, '春天🌿\n')
+  for (const format of ['mark', 'u', 'sup', 'sub']) {
+    const result = await host.evaluate((h, format) => {
+      h.command('selectAll')
+      h.command('blur')
+      h.command('format', { format })
+      const active = h.command('state')?.activeFormats
+      const formatted = h.request('snapshot')?.markdown
+      h.command('format', { format })
+      return { active, formatted, restored: h.request('snapshot')?.markdown }
+    }, format)
+    expect(result).toEqual({
+      active: [format],
+      formatted: '<' + format + '>春天🌿</' + format + '>\n',
+      restored: '春天🌿\n',
+    })
+  }
+  await host.evaluate(h => h.command('undo'))
+  await expect(page.locator('.mu-editor sub')).toHaveText('春天🌿')
+})
+
+test('front matter is unique and an HTML block stays editable as inert source', async ({ page }) => {
+  const host = await open(page, '正文\n')
+  const body = '<div>\n<video src="https://media.invalid/clip"></video>\n</div>\n'
+  const result = await host.evaluate(h => {
+    h.command('paragraph', { block: 'html' })
+    const block = h.command('state')?.block
+    h.command('insertText', { text: '<video src="https://media.invalid/clip"></video>' })
+    h.command('paragraph', { block: 'front-matter' })
+    h.command('insertText', { text: 'title: 春日' })
+    h.command('paragraph', { block: 'front-matter' })
+    return { block, header: h.command('state')?.block, snapshot: h.request('snapshot')?.markdown }
+  })
+  expect(result).toEqual({ block: 'html', header: 'front-matter', snapshot: '---\ntitle: 春日\n---\n\n正文\n\n' + body })
+  await expect(page.locator('video')).toHaveCount(0)
+  await host.evaluate(h => { h.command('undo'); h.command('undo') })
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '正文\n\n' + body })
+  await host.evaluate(h => h.command('mode', { mode: 'read' }))
+  await expect(page.locator('video')).toHaveCount(0)
+})
+
 test('text replacement and a soft break each make a single undo step', async ({ page }) => {
   const host = await open(page, '春天\n\n秋天\n')
   await host.evaluate(h => h.command('focus'))
