@@ -320,7 +320,7 @@ export class ScrollPage extends Parent {
 
     // Create a new paragraph if click the blank area in editor.
     private _clickHandler(event: Event) {
-        if (!isMouseEvent(event) || !isHTMLElement(event.target))
+        if (!isHTMLElement(event.target))
             return;
 
         // Use the page listener so discarded task items cannot hold on to the
@@ -329,7 +329,7 @@ export class ScrollPage extends Parent {
         if (target instanceof TaskListCheckbox)
             return target.handleClick(event);
 
-        if (!this.muya.isReadOnly && target === this) {
+        if (!this.muya.isReadOnly && target === this && isMouseEvent(event)) {
             const lastChild = this.lastChild as Parent;
             const lastContentBlock = lastChild.lastContentInDescendant()!;
             const { clientY } = event;

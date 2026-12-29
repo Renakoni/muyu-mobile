@@ -139,7 +139,7 @@ class TaskListCheckbox extends TreeNode {
         this.createDomNode();
     }
 
-    handleClick(event: MouseEvent) {
+    handleClick(event: Event) {
         if (this.muya.isReadOnly) {
             event.preventDefault();
             return;
