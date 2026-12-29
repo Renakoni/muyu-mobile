@@ -8,7 +8,7 @@ import { ChangeSource } from '../../types';
 import { operateClassName } from '../../utils/dom';
 import logger from '../../utils/logger';
 import { isFoldableHeading } from '../commonMark/atxHeading/foldSection';
-import { refreshFoldVisibility } from '../folding';
+import { discardFoldVisibility, refreshFoldVisibility } from '../folding';
 
 const debug = logger('parent:');
 
@@ -233,6 +233,7 @@ class Parent extends TreeNode {
     }
 
     protected empty() {
+        discardFoldVisibility(this);
         this.forEach((child) => {
             this.removeChild(child, ChangeSource.Api);
         });

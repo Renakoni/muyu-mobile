@@ -45,6 +45,12 @@ export function setHeadingFoldState(root: ScrollPage, state: IHeadingFoldState[]
     }
 }
 
+/** All of these siblings are being discarded. No removal needs to rescan them. */
+export function discardFoldVisibility(parent: Parent): void {
+    foldedParents.delete(parent);
+    hiddenBlocksByParent.delete(parent);
+}
+
 /** Recompute direct-child visibility; nested containers own their own folds. */
 export function refreshFoldVisibility(parent: Parent, foldChanged = false): void {
     // Ordinary document edits need no sibling scan until a fold has been activated.
