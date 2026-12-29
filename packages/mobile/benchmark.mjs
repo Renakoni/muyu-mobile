@@ -43,7 +43,7 @@ const target = Number(process.env.TARGET_BYTES ?? 0)
 assert(Number.isSafeInteger(drafts) && drafts > 0)
 assert(Number.isSafeInteger(target) && target >= 0)
 
-async function measure({ text, drafts }) {
+async function measure({ text, drafts, sample }) {
   const frame = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   const pending = new Map()
   let receive
@@ -145,11 +145,27 @@ async function measure({ text, drafts }) {
   report.elements = document.getElementsByTagName('*').length
   report.headings = outline.items.length
   report.total = Math.round(performance.now() - start)
-  const saved = await request('snapshot')
+  let saved = await request('snapshot')
   if (result.count !== 1 || snapshot.markdown !== '新' + markdown
     || copy.markdown !== snapshot.markdown || saved.markdown !== snapshot.markdown || outline.items.at(-1)?.text !== '终点'
     || retained.some(draft => draft !== markdown) || busy())
     throw new Error('Incomplete document')
+  if (sample === 'handoff') {
+    previous = performance.now()
+    const hits = await command('search', { query: '石桥' })
+    mark('highlight')
+    const replacement = '渡口🌿'
+    await command('replace', { replacement, all: true })
+    mark('replace')
+    await command('search', { query: '' })
+    const changed = await request('snapshot')
+    await command('undo')
+    saved = await request('snapshot')
+    mark('verifyUndo')
+    if (hits.count !== 6000 || changed.markdown !== snapshot.markdown.replaceAll('石桥', replacement)
+      || saved.markdown !== snapshot.markdown)
+      throw new Error('Incomplete replacement or undo')
+  }
   await request('close', { revision: saved.revision })
   unmount()
   return report
@@ -176,7 +192,7 @@ try {
     await page.goto(origin + '/' + manifest.entry)
     const pageMs = Math.round(performance.now() - start)
     for (const phase of ['cold', 'warm']) {
-      const timings = await page.evaluate(measure, { text, drafts })
+      const timings = await page.evaluate(measure, { text, drafts, sample })
       console.log(JSON.stringify({
         version: manifest.version, digest: manifest.digest, chromium: browser.version(),
         sample, phase, drafts, bytes: Buffer.byteLength(text), ...(phase === 'cold' && { pageMs }), ...timings,
