@@ -196,6 +196,7 @@ export class Muya {
     setReadOnly(readOnly: boolean) {
         if (readOnly === this.isReadOnly)
             return;
+        this._cancelReadingLink();
         this.flush();
         const selection = this.domNode.contains(this.domNode.ownerDocument.activeElement) ? this.getSelectionState() : null;
         this.editor.activeContentBlock = null;
@@ -754,6 +755,7 @@ export class Muya {
      * bar do not linger after the editor is blurred.
      */
     blur(isRemoveAllRange = false, unSelect = false) {
+        this._cancelReadingLink();
         if (isRemoveAllRange)
             document.getSelection()?.removeAllRanges();
 

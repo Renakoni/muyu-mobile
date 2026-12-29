@@ -36,6 +36,7 @@ export function selectionInfo(editor: Muya) {
   return {
     selection: text?.isCollapsed ? 'caret' : selected?.kind ?? 'none',
     activeFormats: text?.formats.map(f => f.type).filter(type => formats.includes(type)) ?? [],
+    href: text?.href && externalLink(text.href) ? text.href : undefined,
     inTable,
     block,
   }

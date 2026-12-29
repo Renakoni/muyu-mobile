@@ -21,7 +21,12 @@ function getReadingImage(target: Element): HTMLImageElement | null {
 export function attachReadingEvents(muya: Muya): () => void {
     const { domNode, eventCenter } = muya;
     let linkTimer: ReturnType<typeof setTimeout> | undefined;
-    const cancelLink = () => clearTimeout(linkTimer);
+    let press: { target: Element | null; x: number; y: number; time: number; cancelled: boolean } | undefined;
+    const cancelLink = () => {
+        clearTimeout(linkTimer);
+        if (press)
+            press.cancelled = true;
+    };
     const attach = (type: string, handler: EventListener) => {
         eventCenter.attachDOMEvent(domNode, type, (event) => {
             if (muya.isReadOnly)
@@ -32,24 +37,53 @@ export function attachReadingEvents(muya: Muya): () => void {
         event.preventDefault();
         event.stopImmediatePropagation();
     };
+    const targetFor = (element: Element) => element.closest<HTMLElement>(`${LINK_SELECTOR}, a[href]`) ?? getReadingImage(element);
+    attach('pointerdown', (event) => {
+        cancelLink();
+        if (event instanceof PointerEvent && event.target instanceof Element) {
+            press = {
+                target: targetFor(event.target),
+                x: event.clientX,
+                y: event.clientY,
+                time: event.timeStamp,
+                cancelled: !event.isPrimary || event.button !== 0,
+            };
+        }
+    });
+    attach('pointermove', (event) => {
+        if (press && event instanceof PointerEvent && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 8)
+            cancelLink();
+    });
+    attach('pointercancel', cancelLink);
+    eventCenter.attachDOMEvent(document, 'scroll', cancelLink, true);
+    eventCenter.attachDOMEvent(document, 'selectionchange', () => {
+        if (muya.isReadOnly && document.getSelection()?.isCollapsed === false)
+            cancelLink();
+    });
     const activate = (event: Event) => {
         if (!(event.target instanceof Element))
             return;
         // DiagramPreview owns activation, including links and PlantUML images inside it.
         if (event.target.closest('.mu-diagram-preview'))
             return;
+        const start = press;
+        press = undefined;
+        cancelLink();
+        const tap = event instanceof MouseEvent && event.detail <= 1 && event.button === 0
+            && document.getSelection()?.isCollapsed !== false
+            && (!start || (!start.cancelled && event.timeStamp - start.time < 500 && start.target === targetFor(event.target)));
         const link = event.target.closest<HTMLElement>(`${LINK_SELECTOR}, a[href]`);
         if (!link) {
             const image = getReadingImage(event.target);
-            if (event instanceof MouseEvent && image)
+            if (tap && image)
                 eventCenter.emit('preview-image', { data: image.src });
             return;
         }
         event.preventDefault();
         event.stopImmediatePropagation();
-        cancelLink();
+        const href = link.getAttribute('href');
         const followLink = () => {
-            if (muya.isReadOnly && domNode.isConnected && domNode.contains(link)) {
+            if (muya.isReadOnly && domNode.isConnected && domNode.contains(link) && href === link.getAttribute('href')) {
                 eventCenter.emit('format-click', {
                     event,
                     formatType: 'link',
@@ -57,9 +91,9 @@ export function attachReadingEvents(muya: Muya): () => void {
                 });
             }
         };
-        if (event instanceof KeyboardEvent)
+        if (event instanceof KeyboardEvent && !event.repeat && !event.isComposing)
             followLink();
-        else if (event instanceof MouseEvent && event.detail <= 1 && document.getSelection()?.isCollapsed !== false)
+        else if (tap)
             linkTimer = setTimeout(followLink, 300);
     };
 
@@ -79,6 +113,7 @@ export function attachReadingEvents(muya: Muya): () => void {
         }
     });
     attach('contextmenu', (event) => {
+        cancelLink();
         if (!(event.target instanceof Element))
             return;
         const link = event.target.closest<HTMLElement>(`${LINK_SELECTOR}, a[href]`);

@@ -1,6 +1,7 @@
 import { matchAt } from './matchAt';
 
-const AUTO_LINK_BOUNDARY = /[* _~(]/;
+const AUTO_LINK_BOUNDARY = /[\s*_~(，。！？：；、（）【】《》“”‘’]/;
+const AUTO_LINK_SEPARATOR = /[，。！？：；、（）【】《》“”‘’]|(?<=\))\((?=(?:https?:\/\/|www\.))/i;
 
 // GFM §6.9 (https://github.github.com/gfm/#autolinks-extension-): trim a
 // www/url autolink's extent to drop characters that are not part of the link.
@@ -70,10 +71,16 @@ export function matchExtendedAutoLink(
         return null;
 
     const to = matchAt(pattern, src, index);
-    if (!to || to[3])
+    if (!to)
+        return null;
+    if (to[3]) {
+        if (!to[3].slice(to[3].lastIndexOf('@') + 1).includes('.'))
+            return null;
         return to;
+    }
 
-    const trimmed = trimAutoLinkExtent(to[0]);
+    const boundary = to[0].search(AUTO_LINK_SEPARATOR);
+    const trimmed = trimAutoLinkExtent(boundary < 0 ? to[0] : to[0].slice(0, boundary));
     if (trimmed.length !== to[0].length) {
         to[0] = trimmed;
         if (to[1])
