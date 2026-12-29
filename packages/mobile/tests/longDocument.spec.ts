@@ -95,6 +95,38 @@ test('a large list and table leave the leading paragraph editable without exposi
   await expect(page.locator('h2')).toBeInViewport()
 })
 
+test('closing and reopening during a pending list search works before the first paint', async ({ page }) => {
+  await page.addInitScript(() => { window.requestAnimationFrame = () => 0 })
+  await page.goto(origin + '/index.html')
+  const first = await connect(page)
+  const original = '起点\n\n' + '- [ ] 早上好\n'.repeat(1200) + '\n## 终点\n\n结尾🌱\n'
+  const closed = await first.evaluate((h, markdown) => {
+    h.request('open', { markdown })
+    const pending = h.command('search', { query: '早上好' })
+    h.command('insertText', { text: '新' })
+    const saved = h.request('snapshot')!
+    const reply = h.request('close', { revision: saved.revision })
+    return { pending, saved, reply, count: h.messages.length }
+  }, original)
+  expect(closed.pending).toBeUndefined()
+  expect(closed.saved).toMatchObject({ markdown: '新' + original, pendingComposition: false })
+  expect(closed.reply?.type).toBe('result')
+
+  const next = await connect(page)
+  const result = await next.evaluate(async (h, markdown) => {
+    h.request('open', { markdown })
+    const stale = h.commandAsync('search', { query: '早上好' })
+    const tail = h.commandAsync('search', { query: '结尾🌱' })
+    return { stale: await stale, tail: await tail, snapshot: h.request('snapshot') }
+  }, closed.saved.markdown)
+  expect(result.stale.code).toBe('STALE_SEARCH')
+  expect(result.tail).toMatchObject({ count: 1 })
+  expect(result.snapshot).toMatchObject({ markdown: closed.saved.markdown, revision: 0 })
+  expect(await first.evaluate(h => h.messages.length)).toBe(closed.count)
+  await expect(page.locator('li')).toHaveCount(1200)
+  await expect(page.locator('.mu-highlight')).toBeInViewport()
+})
+
 test('select all during loading covers the full document and undo restores its tail once', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
