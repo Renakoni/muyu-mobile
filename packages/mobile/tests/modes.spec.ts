@@ -38,6 +38,54 @@ test('reading and source preserve an unmodified document and invalidate old tool
   await expect(source).toHaveCount(0)
 })
 
+for (const surface of ['search', 'source']) {
+  test(`leaving ${surface} after a font change restores the same reading position`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 520 })
+    const markdown = '- [ ] 出发\n' + '- [ ] 沿着河边走到山脚下，准备过桥。\n'.repeat(160)
+      + '- [ ] 石桥\n' + '- [ ] 走过小路\n'.repeat(32)
+    const host = await open(page, markdown)
+    await host.evaluate(h => h.command('mode', { mode: 'read' }))
+    const item = page.locator('li').filter({ hasText: '石桥' })
+    await item.evaluate(el => el.scrollIntoView({ block: 'center' }))
+    const before = (await item.boundingBox())!
+    if (surface === 'search') {
+      await host.evaluate(h => h.command('search', { query: '出发' }))
+      await expect(page.locator('.mu-highlight')).toBeInViewport()
+    } else {
+      await host.evaluate(h => h.command('mode', { mode: 'source' }))
+      await expect(page.locator('textarea')).toBeVisible()
+    }
+    await host.evaluate((h, surface) => {
+      h.command('style', { fontSize: 28, lineHeight: 1.8 })
+      if (surface === 'search') h.command('search', { query: '' })
+      else h.command('mode', { mode: 'read' })
+    }, surface)
+    expect(Math.abs((await item.boundingBox())!.y - before.y)).toBeLessThan(2)
+    expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown, revision: 0 })
+  })
+}
+
+test('clearing search after reflow finds the same line inside a long paragraph', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 520 })
+  const prefix = '起点 ' + '大风吹过春天的原野。'.repeat(220)
+  const host = await open(page, prefix + '石桥 ' + '沿着小路回家。'.repeat(260) + '\n')
+  await host.evaluate(h => h.command('mode', { mode: 'read' }))
+  const position = () => page.locator('p .mu-plain-text').evaluate((span, offset) => {
+    const range = document.createRange()
+    range.setStart(span.firstChild!, offset)
+    range.setEnd(span.firstChild!, offset + 2)
+    return range.getBoundingClientRect().top
+  }, prefix.length)
+  await page.evaluate(y => window.scrollBy(0, y - 250), await position())
+  await host.evaluate(h => {
+    h.command('search', { query: '起点' })
+    h.command('style', { fontSize: 28, lineHeight: 1.8 })
+    h.command('search', { query: '' })
+  })
+  // Line wrapping may put the first character of this line on the adjacent line.
+  expect(Math.abs(await position() - 250)).toBeLessThan(80)
+})
+
 test('source mode follows the active occurrence across original blank lines and CRLF', async ({ page }) => {
   const original = '\r\n\r\n# 标题\r\n' + '重复段落🌱\r\n\r\n\r\n'.repeat(45) + '重复段落🌱'
   const host = await open(page, original)

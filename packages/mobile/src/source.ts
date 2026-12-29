@@ -1,5 +1,6 @@
 import type { IIndexCursor, Muya } from '@muyajs/core'
 import { CommandError } from './commands'
+import { rememberScroll } from './viewport'
 
 function offset(text: string, position: IIndexCursor['anchor']) {
   if (!position) return 0
@@ -43,7 +44,7 @@ function reveal(node: HTMLTextAreaElement, at: number) {
 
 export function enterSource(editor: Muya, markdown: string, publish: () => void) {
   const saved = editor.getSelectionState()
-  const scroll = window.scrollY
+  const restoreScroll = rememberScroll(editor.domNode)
   const node = document.createElement('textarea')
   node.setAttribute('aria-label', 'Markdown')
   node.spellcheck = false
@@ -118,7 +119,7 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
       remove()
       if (!changed) {
         if (!read && saved) editor.setSelection(saved)
-        window.scrollTo(0, scroll)
+        restoreScroll()
       } else if (!read) {
         const start = position(value, selectionStart)
         const end = position(value, selectionEnd)
