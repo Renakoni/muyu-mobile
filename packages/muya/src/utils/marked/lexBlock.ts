@@ -13,13 +13,8 @@ import { DEFAULT_OPTIONS } from './options';
 import { restoreCodeTabs } from './restoreCodeTabs';
 import walkTokens from './walkTokens';
 
-export function lexBlock(
-    src: string,
-    options: ILexOption = DEFAULT_OPTIONS,
-): TLexedToken[] {
-    options = Object.assign({}, DEFAULT_OPTIONS, options);
-    const { texMathDollars, texMathGfm, texMathSingleBackslash, texMathDoubleBackslash, frontMatter, footnote, multilineBlockquote, fancyLists } = options;
-    let tokens: (Token | IFrontmatterToken)[] = [];
+export function createBlockParser(options: ILexOption) {
+    const { texMathDollars, texMathGfm, texMathSingleBackslash, texMathDoubleBackslash, footnote, multilineBlockquote, fancyLists } = options;
 
     // Per-call Marked instances prevent enabled extensions leaking into later calls.
     const m = new Marked(referenceDefinitionTabs());
@@ -69,6 +64,19 @@ export function lexBlock(
     if (fancyLists)
         m.use(fancyListsExtension());
 
+    m.use(githubAlertsExtension(options.githubAlerts === true));
+    return m;
+}
+
+export function lexBlock(
+    src: string,
+    options: ILexOption = DEFAULT_OPTIONS,
+): TLexedToken[] {
+    options = Object.assign({}, DEFAULT_OPTIONS, options);
+    const { frontMatter, fancyLists } = options;
+    const m = createBlockParser(options);
+    let tokens: (Token | IFrontmatterToken)[] = [];
+
     if (frontMatter) {
         const { token, src: newSrc } = fm(src);
         if (token) {
@@ -78,7 +86,6 @@ export function lexBlock(
     }
 
     // Lexer must receive this instance’s defaults to see its registered extensions.
-    m.use(githubAlertsExtension(options.githubAlerts === true));
     const lexer = new m.Lexer(m.defaults);
     if (fancyLists)
         endListItemsAtFancyMarkers(lexer);

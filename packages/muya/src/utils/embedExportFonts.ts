@@ -21,6 +21,7 @@ import KaTeX_Size2_Regular from 'katex/dist/fonts/KaTeX_Size2-Regular.woff2?inli
 import KaTeX_Size3_Regular from 'katex/dist/fonts/KaTeX_Size3-Regular.woff2?inline';
 import KaTeX_Size4_Regular from 'katex/dist/fonts/KaTeX_Size4-Regular.woff2?inline';
 import KaTeX_Typewriter_Regular from 'katex/dist/fonts/KaTeX_Typewriter-Regular.woff2?inline';
+import katexCss from 'katex/dist/katex.css?inline';
 import NotoMusic_Regular from '../assets/styles/fonts/NotoMusic-Regular.woff2?inline';
 import NotoSansMath_Regular from '../assets/styles/fonts/NotoSansMath-Regular.woff2?inline';
 
@@ -58,8 +59,14 @@ const FONT_FACE_BLOCK_RE = /@font-face\s*\{[^}]*\}/g;
 const FAMILY_RE = /font-family:([^;]+);/;
 const WEIGHT_RE = /font-weight:([^;]+);/;
 const STYLE_RE = /font-style:([^;]+);/;
-const SRC_RE = /src:[^;]*;/;
+// A production build can already have inlined a small face as a data URL.
+// Its MIME separator is part of src, not the end of the descriptor.
+const SRC_RE = /\bsrc:(?:[^;}]|;base64,)+/;
 const QUOTE_RE = /^["']|["']$/g;
+
+export function embeddedMathCss(): string {
+    return embedExportFonts(katexCss);
+}
 
 function descriptor(block: string, re: RegExp, fallback: string): string {
     return (block.match(re)?.[1]?.trim().replace(QUOTE_RE, '') ?? fallback);
@@ -70,13 +77,15 @@ export function embedExportFonts(css: string): string {
         const family = descriptor(block, FAMILY_RE, '');
         if (!family)
             return block;
-        const weight = descriptor(block, WEIGHT_RE, 'normal').toLowerCase();
+        // CSS minifiers serialize normal and bold as their numeric equivalents.
+        const rawWeight = descriptor(block, WEIGHT_RE, 'normal').toLowerCase();
+        const weight = rawWeight === '400' ? 'normal' : rawWeight === '700' ? 'bold' : rawWeight;
         const style = descriptor(block, STYLE_RE, 'normal').toLowerCase();
 
         const dataUri = FACE_TO_DATA_URI[`${family}|${weight}|${style}`];
         if (!dataUri)
             return block;
 
-        return block.replace(SRC_RE, `src: url(${dataUri}) format("woff2");`);
+        return block.replace(SRC_RE, `src: url(${dataUri}) format("woff2")`);
     });
 }

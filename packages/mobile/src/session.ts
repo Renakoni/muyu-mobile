@@ -1,11 +1,13 @@
 import { Muya } from '@muyajs/core'
 import { CommandError, edit, selectionInfo, setStyle } from './commands'
+import { externalLink, imagePort } from './media'
 import { createSearch } from './search'
 import { enterSource } from './source'
 
 export const commands = [
   'focus', 'blur', 'undo', 'redo', 'state', 'selectAll', 'insertText', 'softBreak',
   'format', 'paragraph', 'table', 'style', 'mode', 'search', 'find', 'replace', 'outline', 'jump',
+  'export', 'link', 'image', 'reloadImages',
 ]
 
 export interface EditorState {
@@ -18,12 +20,14 @@ export interface Snapshot extends EditorState {
 }
 
 export function openEditor(root: HTMLElement, markdown: string, changed: (state: EditorState) => void,
-  emit?: (type: string, fields: object) => void) {
+  emit?: (type: string, fields: object) => void, imageBase?: string) {
   // Muya replaces its target. Keep the host's mount point stable across sessions.
   const target = document.createElement('div')
   root.replaceChildren(target)
+  const images = imagePort(imageBase)
   const editor = new Muya(target, {
     markdown: markdown.replace(/\r\n?/g, '\n'),
+    resolveImageSrc: images.resolve,
     disableHtml: true,
     footnote: true,
     highlightSyntax: true,
@@ -46,6 +50,16 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   const content = () => cachedMarkdown ??= editor.getMarkdown()
   let pendingComposition = false
   let disposed = false
+  const preview = (url: string) => {
+    const src = images.original(url)
+    if (src && !disposed && !source) emit?.('image', { src })
+  }
+  editor.on('preview-image', ({ data }) => preview(data))
+  editor.on('format-click', ({ formatType, data }) => {
+    if (disposed || source) return
+    if (formatType === 'link' && data?.href && externalLink(data.href)) emit?.('link', { href: data.href })
+    if (formatType === 'image') preview(data)
+  })
   const state = (): EditorState => ({ revision, pendingComposition })
   let selectionToken = 0
   let lastSelection = ''
@@ -151,6 +165,20 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
       if (args.selectionToken !== undefined && args.selectionToken !== token())
         throw new CommandError('STALE_SELECTION')
       if (name === 'state') return toolbar()
+      if (name === 'reloadImages') return editor.invalidateImageCache()
+      if (name === 'export') {
+        if (args.revision !== revision) throw new CommandError('STALE_REVISION')
+        if (args.print !== undefined && typeof args.print !== 'boolean') throw new CommandError('INVALID_ARGUMENT')
+        const snapshot = { ...state(), markdown: content() }
+        const print = args.print
+        return import('./export').then(async ({ exportDocument }) => {
+          const result = await exportDocument(snapshot, print)
+          if (!disposed) editor.flush()
+          if (pendingComposition) throw new CommandError('COMPOSITION_PENDING')
+          if (snapshot.revision !== revision) throw new CommandError('STALE_REVISION')
+          return result
+        })
+      }
       if (name === 'search' || name === 'find' || name === 'replace') {
         const result = search.run(name, args, revision, source)
         publish()

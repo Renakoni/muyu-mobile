@@ -108,6 +108,8 @@ export interface IMuyaOptions {
      * the raw `src` verbatim.
      */
     imageAction?: (state: IImageActionState) => Promise<string>;
+    /** Map a document reference to an authorized display URL. Return null to skip loading. */
+    resolveImageSrc?: (src: string) => string | null;
     /**
      * Check whether a local image drop can proceed before changing the document.
      * Return undefined for immediate insertion, or a promise resolving to false

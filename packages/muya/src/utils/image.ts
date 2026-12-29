@@ -35,7 +35,9 @@ export function getImageInfo(image: HTMLElement): IImageInfo {
     };
 }
 
-export function getImageSrc(src: string) {
+export function getImageSrc(src: string, resolve?: (value: string) => string | null) {
+    if (resolve)
+        return { isUnknownType: false, src: resolve(src) ?? '' };
     const imageExtension = IMAGE_EXT_REG.test(src);
     const isFileUrl = /^file:\/\//i.test(src);
     const isUrl = URL_REG.test(src) || (imageExtension && isFileUrl);

@@ -24,9 +24,15 @@ export const test = base.extend({
 export async function connect(page: Page) {
   return page.evaluateHandle(() => {
     const messages: Record<string, unknown>[] = []
+    const replies = new Map<number, (message: Record<string, unknown>) => void>()
     let receive: ((raw: string) => void) | undefined
     window.muyu!.mount({
-      send: raw => messages.push(JSON.parse(raw)),
+      send: raw => {
+        const message = JSON.parse(raw)
+        messages.push(message)
+        replies.get(message.requestId)?.(message)
+        replies.delete(message.requestId)
+      },
       listen(listener) {
         receive = listener
         return () => { receive = undefined }
@@ -47,6 +53,12 @@ export async function connect(page: Page) {
       firstSettledChange: () => messages.find(m => m.type === 'changed' && !m.pendingComposition),
       command(command: string, args = {}) {
         return request('command', { command, ...args })
+      },
+      export(revision: number, print = false) {
+        return new Promise<Record<string, unknown>>(resolve => {
+          replies.set(requestId + 1, resolve)
+          request('command', { command: 'export', revision, print })
+        })
       },
     }
   })

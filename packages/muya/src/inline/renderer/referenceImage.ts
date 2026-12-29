@@ -25,7 +25,7 @@ export default function referenceImage(
     const rawSrc = label + backlash.second;
     const { href = '', title = '' } = this.environment.references.get(normalizeReferenceLabel(rawSrc)) ?? {};
 
-    const imageSrc = getImageSrc(href);
+    const imageSrc = getImageSrc(href, this.environment.resolveImageSrc);
     const { src } = imageSrc;
     let id;
     let isSuccess;

@@ -1,4 +1,5 @@
 import { type Muya, SelectionType } from '@muyajs/core'
+import { documentImage, externalLink } from './media'
 
 const formats = ['strong', 'em', 'del', 'inline_code', 'inline_math', 'mark', 'clear']
 const blocks = [
@@ -55,6 +56,21 @@ export function edit(editor: Muya, name: string, args: Record<string, unknown>) 
       if (typeof text !== 'string') break
       if (!editor.insertText(text)) throw new CommandError('NO_SELECTION')
       return
+    case 'link':
+    case 'image': {
+      const image = name === 'image'
+      const target = image ? args.src : args.href
+      const label = image ? args.alt : text
+      if (typeof target !== 'string' || !(image ? documentImage(target) : externalLink(target))) break
+      if (label !== undefined && typeof label !== 'string') break
+      const caption = (label ?? (editor.getSelectedText() || (image ? '' : target)))
+        .replace(/[\r\n]+/g, ' ').replace(/[\\[\]]/g, '\\$&')
+      // Angle delimiters keep the original path intact, including URI escapes.
+      const destination = /[\s()]/.test(target) ? '<' + target + '>' : target
+      if (!editor.insertText((image ? '!' : '') + '[' + caption + '](' + destination + ')'))
+        throw new CommandError('NO_SELECTION')
+      return
+    }
     case 'format':
       if (typeof format !== 'string' || !formats.includes(format)) break
       return editor.transact(() => editor.format(format))

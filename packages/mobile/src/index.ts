@@ -34,7 +34,7 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
     }
     if (!message || typeof message !== 'object' || !('instanceId' in message)
       || message.instanceId !== instanceId) return
-    const { requestId, type, protocol: version, markdown, command, revision } = message as Record<string, unknown>
+    const { requestId, type, protocol: version, markdown, imageBase, command, revision } = message as Record<string, unknown>
     if (typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || requestId <= lastRequestId) {
       return send('error', { code: 'INVALID_REQUEST_ID' })
     }
@@ -46,7 +46,9 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
       if (type === 'open') {
         if (editor) return fail('ALREADY_OPEN')
         if (typeof markdown !== 'string') return fail('INVALID_MARKDOWN')
-        editor = openEditor(root, markdown, state => send('changed', state), send)
+        if (imageBase !== undefined && (typeof imageBase !== 'string' || !/^\/muyu-images\/[\w-]+\/$/.test(imageBase)))
+          return fail('INVALID_ARGUMENT')
+        editor = openEditor(root, markdown, state => send('changed', state), send, imageBase)
       } else if (!editor) {
         return fail('NOT_OPEN')
       } else if (type === 'snapshot') {
@@ -58,6 +60,13 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
       } else if (type === 'command') {
         if (typeof command !== 'string' || !commands.includes(command)) return fail('UNSUPPORTED_COMMAND')
         const result = editor.command(command, message as Record<string, unknown>)
+        if (result instanceof Promise) {
+          void result.then(
+            fields => { if (!disposed) send('result', { requestId, ...fields }) },
+            error => { if (!disposed) fail(error instanceof CommandError ? error.message : 'EDITOR_ERROR') },
+          )
+          return
+        }
         return send('result', { requestId, ...result })
       } else if (type === 'close') {
         const current = editor.snapshot()

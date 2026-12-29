@@ -95,7 +95,7 @@ export default function image(
     this: Renderer,
     { h, block, token }: ISyntaxRenderOptions & { token: TSelectableImageToken },
 ) {
-    const imageSrc = getImageSrc(token.attrs.src ?? '');
+    const imageSrc = getImageSrc(token.attrs.src ?? '', this.environment.resolveImageSrc);
     const selectedImage = this.environment.selectedImage;
     const { translate } = this.environment;
     const data = {
@@ -247,7 +247,7 @@ export default function image(
             : [h(wrapperSelector, data, [...imageIcons, renderImageContainer()])];
     }
     else {
-        wrapperSelector += `.${CLASS_NAMES.MU_EMPTY_IMAGE}`;
+        wrapperSelector += `.${token.attrs.src && this.environment.resolveImageSrc ? CLASS_NAMES.MU_IMAGE_FAIL : CLASS_NAMES.MU_EMPTY_IMAGE}`;
 
         return [h(wrapperSelector, data, [...imageIcons, renderImageContainer()])];
     }

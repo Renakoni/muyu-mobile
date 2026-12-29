@@ -1,6 +1,10 @@
 import type { MarkedExtension } from 'marked';
 import { Tokenizer } from 'marked';
 
+export function definitionWithTabs(pattern: RegExp) {
+    return new RegExp(pattern.source.replace(/ (?=[*+])/g, '[ \\t]'), pattern.flags);
+}
+
 export default function referenceDefinitionTabs(): MarkedExtension {
     return {
         tokenizer: {
@@ -16,7 +20,7 @@ export default function referenceDefinitionTabs(): MarkedExtension {
                     ...rules,
                     block: {
                         ...rules.block,
-                        def: new RegExp(rules.block.def.source.replace(/ (?=[*+])/g, '[ \\t]'), rules.block.def.flags),
+                        def: definitionWithTabs(rules.block.def),
                     },
                 };
                 return tokenizer.def(src) ?? false;
