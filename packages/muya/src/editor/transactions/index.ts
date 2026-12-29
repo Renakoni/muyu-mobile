@@ -30,6 +30,15 @@ type TEditingRule = (before: readonly TState[], after: readonly TState[], operat
 
 const EDITING_RULES: TEditingRule[] = [listLoosenessOperations];
 
+// Replace-all changes many leaves before the next render. Merge adjacent
+// text edits in order so each compose does not copy the growing prefix.
+function composeEdits(edits: JSONOp[], from = 0, to = edits.length): JSONOp {
+    if (to - from === 1)
+        return edits[from];
+    const middle = Math.floor((from + to) / 2);
+    return json1.type.compose(composeEdits(edits, from, middle), composeEdits(edits, middle, to));
+}
+
 /**
  * Collect live Block mutations and complete editing rules before committing.
  * Explicit scopes nest; unscoped DOM mutations share the next frame. Replay
@@ -37,6 +46,7 @@ const EDITING_RULES: TEditingRule[] = [listLoosenessOperations];
  */
 export class EditTransactions {
     private _pending: JSONOp = null;
+    private _edits: JSONOp[] = [];
     private _pendingSource: ChangeSource | undefined;
     private _candidate: readonly TState[] | null = null;
     private _pendingHistory: 'merge' | 'isolated' = 'merge';
@@ -55,11 +65,20 @@ export class EditTransactions {
         private _getSelection: () => Nullable<TSelectionState> = () => null,
     ) {}
 
+    private _pendingOperation() {
+        if (this._edits.length) {
+            this._pending = json1.type.compose(this._pending, composeEdits(this._edits));
+            this._edits = [];
+        }
+        return this._pending;
+    }
+
     /** Read-only document for rendering live edits before the scope commits. */
     get candidateState(): readonly TState[] {
-        if (this._pending === null)
+        const operation = this._pendingOperation();
+        if (operation === null)
             return this._state.rawState;
-        return this._candidate ??= this._state.preview(this._pending);
+        return this._candidate ??= this._state.preview(operation);
     }
 
     get isActive(): boolean {
@@ -113,7 +132,7 @@ export class EditTransactions {
         if (operation === null)
             return;
         this.captureSelection();
-        this._pending = json1.type.compose(this._pending, deepClone(operation));
+        this._pending = json1.type.compose(this._pendingOperation(), deepClone(operation));
         this._candidate = null;
         if (source === ChangeSource.User || this._pendingSource === undefined)
             this._pendingSource = source;
@@ -134,7 +153,14 @@ export class EditTransactions {
     }
 
     editOperation(path: Path, diff: TDiff[]) {
-        this.enqueue(json1.editOp(path, 'text-unicode', diff));
+        const operation = json1.editOp(path, 'text-unicode', diff);
+        if (operation && this._depth && this._pending !== null && this._pendingSource === ChangeSource.User) {
+            this._edits.push(deepClone(operation));
+            this._candidate = null;
+        }
+        else {
+            this.enqueue(operation);
+        }
     }
 
     replaceOperation(path: Path, before: Doc, after: Doc) {
@@ -148,7 +174,7 @@ export class EditTransactions {
     /** Operations inside a scope join it; standalone operations flush earlier edits first. */
     apply(operation: JSONOp, options: ITransactionOptions = {}) {
         if (this._depth > 0 && !options.replay && (options.history ?? 'merge') === 'merge') {
-            const next = this._state.preview(json1.type.compose(this._pending, operation));
+            const next = this._state.preview(json1.type.compose(this._pendingOperation(), operation));
             this.enqueue(operation, options.source);
             this._candidate = next;
             this._applyPending(deepClone(operation), options, next);
@@ -167,18 +193,19 @@ export class EditTransactions {
     flush() {
         if (this._depth > 0)
             return;
-        const operation = this._pending;
-        const source = this._pendingSource;
-        const history = this._pendingHistory;
-        const recordSelection = this._recordSelection;
-        this.cancel();
-        if (operation === null)
-            return;
         let transaction: ICompletedTransaction;
         try {
+            const operation = this._pendingOperation();
+            const source = this._pendingSource;
+            const history = this._pendingHistory;
+            const recordSelection = this._recordSelection;
+            this.cancel();
+            if (operation === null)
+                return;
             transaction = this._complete(operation, { source, history, recordSelection }, true);
         }
         catch (error) {
+            this.cancel();
             this._rollback();
             throw error;
         }
@@ -191,6 +218,7 @@ export class EditTransactions {
             cancelAnimationFrame(this._rafId);
         this._rafId = null;
         this._pending = null;
+        this._edits = [];
         this._pendingSource = undefined;
         this._candidate = null;
         this._pendingHistory = 'merge';

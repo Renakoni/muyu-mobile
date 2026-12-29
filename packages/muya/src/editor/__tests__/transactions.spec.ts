@@ -251,6 +251,33 @@ describe('completed edit transactions', () => {
         expect(muya.getState()).toEqual(after);
     });
 
+    it('keeps repeated Unicode edits on their original paragraphs across a structural insertion', () => {
+        const muya = boot('首段\n\n末段\n');
+        const page = muya.editor.scrollPage!;
+        const first = page.firstContentInDescendant()!;
+        const last = page.lastContentInDescendant()!;
+        muya.transact(() => {
+            first.text = '春🌱';
+            last.text = '秋🍂';
+            first.text += '天';
+            last.text += '天';
+            muya.editor.updateContents(
+                json1.insertOp([1], asDoc({ name: 'paragraph', text: '夏' })),
+                null,
+                ChangeSource.Api,
+            );
+            last.text = '秋天';
+            first.text = '春天';
+        });
+        expect(muya.getMarkdown()).toBe('春天\n\n夏\n\n秋天\n');
+        expect(liveState(muya)).toEqual(muya.getState());
+        muya.undo();
+        expect(muya.getMarkdown()).toBe('首段\n\n末段\n');
+        muya.redo();
+        expect(muya.getMarkdown()).toBe('春天\n\n夏\n\n秋天\n');
+        expect(liveState(muya)).toEqual(muya.getState());
+    });
+
     it('does not normalize a temporary structure within a mixed API and Block transaction', () => {
         const muya = boot();
         const before = muya.getState();
