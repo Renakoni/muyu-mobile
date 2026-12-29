@@ -111,6 +111,28 @@ test('text replacement and a soft break each make a single undo step', async ({ 
   expect(steps).toEqual(['春夏🌱天\n', '春夏🌱\n天\n', '春夏🌱天\n', '春天\n\n秋天\n'])
 })
 
+test('task controls belong to the current document and follow read-only mode after undo', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  const host = await open(page, '- [ ] 春游\n')
+  const task = page.getByRole('checkbox')
+  const old = await task.elementHandle()
+  await task.click()
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '- [x] 春游\n' })
+  await host.evaluate(h => h.command('mode', { mode: 'source' }))
+  await page.locator('textarea').fill('新稿')
+  await host.evaluate(h => h.command('mode', { mode: 'edit' }))
+  await old!.evaluate((node: HTMLElement) => node.click())
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '新稿' })
+  expect(errors).toEqual([])
+  await host.evaluate(h => { h.command('undo'); h.command('mode', { mode: 'read' }) })
+  await task.click()
+  await expect(task).toBeChecked()
+  await host.evaluate(h => h.command('mode', { mode: 'edit' }))
+  await task.click()
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '- [ ] 春游\n' })
+})
+
 test('table edits keep a live caret across undo and deleting the only table', async ({ page }) => {
   const host = await open(page, '')
   await host.evaluate(h => {

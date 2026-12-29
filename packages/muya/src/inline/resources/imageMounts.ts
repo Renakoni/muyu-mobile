@@ -1,3 +1,4 @@
+import type { Nullable } from '../../types';
 import type { ILoadedImage } from './images';
 import { getUniqueId } from '../../utils';
 
@@ -13,7 +14,7 @@ export class ImageMounts {
     private _pruneScheduled = false;
     private _disposed = false;
 
-    constructor(private _root: HTMLElement) {}
+    constructor(private _root: HTMLElement, private _staged?: () => Nullable<HTMLElement>) {}
 
     get size(): number {
         return this._bindings.size;
@@ -48,14 +49,18 @@ export class ImageMounts {
                 return;
             // Completion can run before the observer delivers a pending removal.
             const placeholder = this._placeholder(id, binding);
-            if (placeholder?.isConnected)
+            if (placeholder && this._root.isConnected)
                 binding.apply(placeholder, result);
         });
         return id;
     }
 
     private _placeholder(id: string, binding: IImageBinding): HTMLElement | null {
-        return this._root.contains(binding.scope) ? binding.scope.querySelector<HTMLElement>(`#${id}`) : null;
+        // The current list or table may be built offscreen over several frames.
+        // An abandoned container ceases to belong to the editor immediately.
+        if (!this._root.contains(binding.scope) && !this._staged?.()?.contains(binding.scope))
+            return null;
+        return binding.scope.querySelector<HTMLElement>(`#${id}`);
     }
 
     private _prune(): void {

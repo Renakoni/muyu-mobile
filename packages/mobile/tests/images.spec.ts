@@ -4,6 +4,20 @@ import { connect, open, origin, test } from './host'
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64')
 const imageBase = '/muyu-images/doc_A-1/'
 
+test('a pending list retains image loads from its first item through a permission refresh', async ({ page }) => {
+  const image = '![春](data:image/png;base64,' + pixel.toString('base64') + ')'
+  const markdown = '开头\n\n- ' + image + '\n' + '- 初夏\n'.repeat(1400)
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  const state = await host.evaluate((h, markdown) => {
+    h.request('open', { markdown })
+    h.command('reloadImages')
+    return h.request('snapshot')
+  }, markdown)
+  expect(state).toMatchObject({ markdown, revision: 0 })
+  await expect(page.locator('li').first().locator('img')).toHaveJSProperty('naturalWidth', 1)
+})
+
 test('only scoped image requests leave the editor and permission changes retry the same references', async ({ page }) => {
   const file = 'marktext-image://local/春%20(2).png'
   const linked = 'marktext-image://android/content%3A%2F%2Ffiles%2F1'

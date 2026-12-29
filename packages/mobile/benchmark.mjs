@@ -31,6 +31,7 @@ const samples = {
   headings: () => '## 窗外下了一场雨\n\n'.repeat(10000),
   line: () => '春天的第一场雨。'.repeat(25000),
   list: () => '- 早上好\n'.repeat(10000),
+  tasks: () => '- [ ] 早上好\n'.repeat(10000),
   quotes: () => '> > > > 早上好\n>\n> 春天\n\n'.repeat(1000),
   table: () => row + '| ------ '.repeat(100) + '|\n' + row.repeat(50),
   math: () => '$a^2+b^2=c^2$ 和 $x=1$\n\n'.repeat(200),
