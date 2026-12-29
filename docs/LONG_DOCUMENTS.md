@@ -15,6 +15,8 @@ pnpm benchmark dist/editor
 
 共享 CI 在归档前运行 `handoff`、`tasks` 和 `taskStart`。可在离线页任务的日志中对照冷开和重开的 JSON 读数。
 
+`handoff` 还会在替换全部 6,000 处匹配并撤销后折叠末节，切到源码，在开头插入“春”，再返回编辑模式、撤销和重做。脚本逐次核对全文。对应的命令耗时为 `sourceOpen`、`sourceEdit`、`sourceReturn`、`sourceUndo` 和 `sourceRedo`，不含取稿。`pendingAfterSource` 表示回到编辑模式时是否仍在加载后续段落。
+
 | 名称 | 首尾之间的正文 |
 | --- | --- |
 | `short`、`handoff` | 8 段短文、1,200 段带加粗的中文。后者全稿 638,430 字节，可与宿主共用 |
