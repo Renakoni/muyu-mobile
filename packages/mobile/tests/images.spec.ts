@@ -92,6 +92,17 @@ test('offline PlantUML is searchable source and local diagrams still render', as
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown, revision: 0 })
 })
 
+test('editing an unrelated paragraph preserves the original code and diagram fences', async ({ page }) => {
+  const markdown = '开头\n\n~~~~plantuml 田间\n@startuml\n小满 -> 芒种: 插秧\n@enduml\n~~~~\n\n~~~~mermaid 岸边\ngraph LR\nA --> B\n~~~~\n'
+  const host = await open(page, markdown)
+  const saved = await host.evaluate(h => {
+    h.command('focus')
+    h.command('insertText', { text: 'Week' })
+    return h.request('snapshot')
+  })
+  expect(saved).toMatchObject({ markdown: 'Week' + markdown })
+})
+
 test('invalid image bases fail closed and remote or private URLs never start loads', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
