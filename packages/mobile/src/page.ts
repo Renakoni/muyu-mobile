@@ -18,11 +18,11 @@ const viewport = window.visualViewport
 const viewportHeight = () => viewport?.height ?? window.innerHeight
 let previousHeight = viewportHeight()
 let navigationCaret: { node: Node | null, offset: number } | undefined
-function revealCaret() {
+function revealCaret(beforeResize?: number) {
   const selection = getSelection()
-  if (selection && navigationCaret?.node === selection.focusNode && navigationCaret.offset === selection.focusOffset)
-    return
-  navigationCaret = undefined
+  if (selection && navigationCaret?.node === selection.focusNode && navigationCaret.offset === selection.focusOffset) {
+    if (!beforeResize) return
+  } else navigationCaret = undefined
   if (!selection?.isCollapsed || !selection.rangeCount || !root.contains(selection.focusNode)
     || !(document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable)
     || root.hasAttribute('data-composing')
@@ -34,6 +34,9 @@ function revealCaret() {
   if (!rect.height) return
   const top = viewport?.offsetTop ?? 0
   const height = viewportHeight()
+  // The reader may have scrolled away before opening a panel. Only follow
+  // a caret that intersected the previous viewport, until the next input.
+  if (beforeResize && (rect.top >= top + beforeResize || rect.bottom <= top)) return
   // Some IMEs draw preedit text above the keyboard without resizing the viewport.
   const bottom = top + height - Math.min(rect.height, height / 4)
   if (rect.top < top) window.scrollBy(0, Math.floor(rect.top - top))
@@ -44,40 +47,49 @@ const resizeTarget = viewport ?? window
 let frame = 0
 let settled = 0
 function cancelReveal() {
-  navigationCaret = undefined
   cancelAnimationFrame(frame)
   clearTimeout(settled)
   settled = 0
 }
 
-// An outline jump preserves the editing caret. A queued selectionchange
-// from the preceding edit or search must not scroll back to it.
-root.addEventListener('muyu-navigate', () => {
+// A gesture or an outline jump preserves the editing caret. A queued
+// selectionchange from the preceding edit must not scroll back to it.
+function keepScrollPosition() {
   cancelReveal()
   const selection = getSelection()
-  if (selection?.isCollapsed)
-    navigationCaret = { node: selection.focusNode, offset: selection.focusOffset }
-})
+  navigationCaret = selection?.isCollapsed && root.contains(selection.focusNode)
+    ? { node: selection.focusNode, offset: selection.focusOffset }
+    : undefined
+}
+root.addEventListener('muyu-navigate', keepScrollPosition)
 
 // Some web views scroll again after the final IME resize. Respect a gesture
 // or a focus change, but do not treat the browser's own scroll as a gesture.
-for (const type of ['pointerdown', 'touchmove', 'wheel', 'focusout']) {
-  document.addEventListener(type, cancelReveal, { capture: true, passive: true })
+for (const type of ['touchmove', 'wheel']) {
+  document.addEventListener(type, keepScrollPosition, { capture: true, passive: true })
+}
+for (const type of ['pointerdown', 'focusout', 'beforeinput']) {
+  document.addEventListener(type, () => {
+    navigationCaret = undefined
+    cancelReveal()
+  }, { capture: true, passive: true })
 }
 resizeTarget.addEventListener('resize', () => {
   const height = viewportHeight()
+  if (!height) return
   if (height < previousHeight || settled) {
+    const before = previousHeight
     cancelReveal()
-    frame = requestAnimationFrame(revealCaret)
+    frame = requestAnimationFrame(() => revealCaret(before))
     settled = window.setTimeout(() => {
       settled = 0
-      revealCaret()
+      revealCaret(before)
     }, 180)
   }
   previousHeight = height
 })
-document.addEventListener('selectionchange', revealCaret)
-root.addEventListener('compositionend', () => requestAnimationFrame(revealCaret))
+document.addEventListener('selectionchange', () => revealCaret())
+root.addEventListener('compositionend', () => requestAnimationFrame(() => revealCaret()))
 
 if (window.top === window) {
   if (new URLSearchParams(location.search).has('demo')) {
