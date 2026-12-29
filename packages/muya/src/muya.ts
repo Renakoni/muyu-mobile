@@ -255,7 +255,7 @@ export class Muya {
         });
     }
 
-    init(options: { focus?: boolean } = {}) {
+    init(options: { focus?: boolean; progressive?: boolean } = {}) {
         this.runDocumentUpdate(() => this.editor.init({ ...options, focus: !this.isReadOnly && options.focus !== false }));
         this._refreshReadingPresentation();
         if (Muya.plugins.length) {
@@ -322,6 +322,7 @@ export class Muya {
         const page = this.editor.scrollPage;
         if (!page)
             return false;
+        page.finishMount();
         for (const block of page.children.iterator()) {
             if (block.blockName !== 'atx-heading' && block.blockName !== 'setext-heading')
                 continue;
@@ -1698,6 +1699,7 @@ export class Muya {
     }
 
     destroy() {
+        this.editor.scrollPage?.cancelMount();
         this.editor.inlineEngine.dispose();
         this.editor.textDrag?.destroy();
         this.editor.selection.cancel();

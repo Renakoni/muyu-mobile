@@ -410,6 +410,9 @@ export class Search {
 
         const prevActiveMatch = this.matches[this.index];
 
+        if (query)
+            this._scrollPage?.finishMount();
+
         if (query && this._visible && this._scrollPage)
             unfoldAllSections(this._scrollPage);
 

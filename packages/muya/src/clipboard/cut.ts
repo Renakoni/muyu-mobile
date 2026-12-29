@@ -22,6 +22,8 @@ function isSelectAll(
     endBlock: Content,
     endOffset: number,
 ): boolean {
+    if (clipboard.scrollPage?.isMounting)
+        return false;
     const firstContent = clipboard.scrollPage?.firstContentInDescendant();
     const lastContent = clipboard.scrollPage?.lastContentInDescendant();
 

@@ -35,7 +35,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     wrapCodeBlocks: true,
   })
   try {
-    editor.init({ focus: false })
+    editor.init({ focus: false, progressive: true })
   } catch (error) {
     editor.destroy()
     throw error
@@ -191,6 +191,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
       if (!source && name === 'jump') {
         if (typeof args.id !== 'string') throw new CommandError('INVALID_ARGUMENT')
         if (!editor.revealHeading(args.id)) throw new CommandError('HEADING_NOT_FOUND')
+        root.dispatchEvent(new Event('muyu-navigate'))
         return
       }
       if (name === 'mode') changeMode(args.mode)

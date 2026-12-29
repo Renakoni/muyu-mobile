@@ -61,6 +61,8 @@ class AtxHeading extends Parent {
         if (folded === this._folded)
             return;
 
+        if (folded && this.isOutMostBlock)
+            this.scrollPage?.finishMount();
         this._folded = folded;
         if (this.parent)
             refreshFoldVisibility(this.parent, true);

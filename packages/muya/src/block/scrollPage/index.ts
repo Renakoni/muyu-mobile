@@ -5,6 +5,7 @@ import type Content from '../base/content';
 import type TreeNode from '../base/treeNode';
 import type { IConstructor, TBlockPath } from '../types';
 import { BLOCK_DOM_PROPERTY } from '../../config';
+import { transferHeadingId } from '../../state/getTOC';
 import { ChangeSource } from '../../types';
 import { isHTMLElement, isMouseEvent } from '../../utils';
 import logger from '../../utils/logger';
@@ -19,6 +20,11 @@ interface IBlurFocus {
 
 export class ScrollPage extends Parent {
     private _blurFocus: IBlurFocus = { blur: null, focus: null };
+
+    // The model already contains the entire document. Only this view's
+    // unmounted suffix is deferred. Edits to the prefix can change its length.
+    private _pending: TState[] = [];
+    private _frame: number | undefined;
 
     static override blockName = 'scrollpage';
 
@@ -39,14 +45,14 @@ export class ScrollPage extends Parent {
         return block as IConstructor<Parent>;
     }
 
-    static create(muya: Muya, state: TState[]) {
+    static create(muya: Muya, state: TState[], progressive = false) {
         const scrollPage = new ScrollPage(muya);
 
-        scrollPage.append(
-            ...state.map((block) => {
-                return this.loadBlock(block.name).create(muya, block);
-            }),
-        );
+        scrollPage._pending = state.slice().reverse();
+        if (progressive)
+            scrollPage._mountFrame();
+        else
+            scrollPage.finishMount();
 
         scrollPage.parent!.domNode!.appendChild(scrollPage.domNode!);
 
@@ -82,17 +88,82 @@ export class ScrollPage extends Parent {
         const { domNode } = this;
 
         eventCenter.attachDOMEvent(domNode!, 'click', this._clickHandler.bind(this));
+        eventCenter.attachDOMEvent(domNode!, 'keydown', (event) => {
+            if (!this.isMounting || !(event instanceof KeyboardEvent))
+                return;
+            if ((event.key === 'End' && (event.ctrlKey || event.metaKey))
+                || (event.key === 'ArrowDown' && event.metaKey)) {
+                this.finishMount();
+            }
+        }, true);
+    }
+
+    get isMounting() {
+        return this._pending.length > 0;
+    }
+
+    * pendingHeadings() {
+        for (let i = this._pending.length - 1; i >= 0; i--) {
+            const state = this._pending[i];
+            if (state.name === 'atx-heading' || state.name === 'setext-heading')
+                yield state;
+        }
+    }
+
+    private _appendBatch(deadline: number) {
+        const blocks: Parent[] = [];
+        // A cold first render can use the entire frame on one paragraph.
+        // Keep a screen of neighbours available for immediate native selection.
+        const minimum = this.children.head ? 1 : 24;
+        while (this.isMounting && blocks.length < 128) {
+            const state = this._pending.pop()!;
+            const block = ScrollPage.loadBlock(state.name).create(this.muya, state);
+            if (state.name === 'atx-heading' || state.name === 'setext-heading')
+                transferHeadingId(state, block);
+            blocks.push(block);
+            if (deadline !== Infinity && blocks.length >= minimum && performance.now() >= deadline)
+                break;
+        }
+        this.append(...blocks);
+    }
+
+    private _mountFrame = () => {
+        this.muya.runDocumentUpdate(() => this._appendBatch(performance.now() + 8));
+        if (this.isMounting) {
+            this.domNode!.setAttribute('aria-busy', 'true');
+            this._frame = requestAnimationFrame(this._mountFrame);
+        }
+        else {
+            this._frame = undefined;
+            this.domNode!.removeAttribute('aria-busy');
+        }
+    };
+
+    cancelMount() {
+        if (this._frame !== undefined)
+            cancelAnimationFrame(this._frame);
+        this._frame = undefined;
+        this._pending = [];
+        this.domNode!.removeAttribute('aria-busy');
+    }
+
+    /** Operations addressing the whole editable tree also work before the next paint. */
+    finishMount() {
+        if (!this.isMounting)
+            return;
+        this.muya.runDocumentUpdate(() => {
+            while (this.isMounting)
+                this._appendBatch(Infinity);
+        });
+        this.cancelMount();
     }
 
     updateState(state: TState[]) {
-        const { muya } = this;
-        muya.ui.hideAllFloatTools();
+        this.cancelMount();
+        this.muya.ui.hideAllFloatTools();
         this.empty();
-        this.append(
-            ...state.map((block) => {
-                return ScrollPage.loadBlock(block.name).create(muya, block);
-            }),
-        );
+        this._pending = state.slice().reverse();
+        this.finishMount();
     }
 
     /** One undo step, preserving adjacent block instances; the caller restores the replacement's selection. */
@@ -113,6 +184,8 @@ export class ScrollPage extends Parent {
             return this;
 
         const p = path.shift() as number;
+        if (p >= this.length() && p < this.length() + this._pending.length)
+            this.finishMount();
         const block = this.find(p) as Parent & { queryBlock: (p: TBlockPath) => Parent | Content | undefined };
         return block && path.length ? block.queryBlock(path) : block;
     }
@@ -206,7 +279,7 @@ export class ScrollPage extends Parent {
             const lastChildDom = lastChild.domNode;
             const { bottom } = lastChildDom!.getBoundingClientRect();
 
-            if (clientY > bottom) {
+            if (clientY > bottom && !this.isMounting) {
                 if (
                     lastChild.blockName === 'paragraph'
                     && lastContentBlock.text === ''
