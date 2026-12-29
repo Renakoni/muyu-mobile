@@ -21,6 +21,7 @@ export function refreshLocale(root: HTMLElement, i18n: I18n, previousDiagramLabe
     button('.mu-fold-toggle[aria-expanded=false]', 'Unfold this section');
     button('.mu-copy-header-link', 'Copy anchor link to this heading');
     button('.mu-code-copy', 'Copy content');
+    attribute('input.mu-task-list-checkbox', 'aria-label', 'To-do List');
     attribute('.mu-paragraph-content', 'empty-hint', 'Type / to insert...');
     attribute('.mu-language-input', 'hint', 'Input Language Identifier...');
     attribute('.mu-codeblock-content', 'frontMatter', 'Input Front Matter...');

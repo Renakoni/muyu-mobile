@@ -126,8 +126,10 @@ class TaskListCheckbox extends TreeNode {
         this._checked = checked;
         this.attributes = isFirefox
             ? { contenteditable: 'false' }
-            : { type: 'checkbox', contenteditable: 'false' };
+            : { 'type': 'checkbox', 'contenteditable': 'false', 'aria-label': muya.i18n.t('To-do List') };
         this.classList = ['mu-task-list-checkbox'];
+        if (!isFirefox && muya.isReadOnly)
+            this.attributes.disabled = true;
 
         if (checked) {
             if (!isFirefox)

@@ -29,6 +29,7 @@ export class ScrollPage extends Parent {
     private _pending: TState[] = [];
     private _staged?: Parent;
     private _frame: number | undefined;
+    private _timer: number | undefined;
     private _completion?: ReturnType<typeof getDefer<boolean>>;
 
     static override blockName = 'scrollpage';
@@ -179,21 +180,32 @@ export class ScrollPage extends Parent {
     }
 
     private _mountFrame = () => {
-        this._frame = undefined;
+        this._cancelScheduledBatch();
         // A full-tree request can afford larger batches to avoid repeatedly
         // laying out all preceding siblings. Continue to yield between them.
         const budget = this._completion ? 24 : 8;
         this.muya.runDocumentUpdate(() => this._appendBatch(performance.now() + budget));
-        if (this.isMounting)
+        if (this.isMounting) {
             this._frame = requestAnimationFrame(this._mountFrame);
-        else
+            // A newly created WebView may process messages for seconds before
+            // its first paint. Keep images and pending searches moving meanwhile.
+            this._timer = window.setTimeout(this._mountFrame, 50);
+        }
+        else {
             this.cancelMount();
+        }
     };
 
-    cancelMount() {
+    private _cancelScheduledBatch() {
         if (this._frame !== undefined)
             cancelAnimationFrame(this._frame);
         this._frame = undefined;
+        window.clearTimeout(this._timer);
+        this._timer = undefined;
+    }
+
+    cancelMount() {
+        this._cancelScheduledBatch();
         this._completion?.resolve(!this.isMounting);
         this._completion = undefined;
         this._staged = undefined;

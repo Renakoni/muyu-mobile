@@ -246,6 +246,10 @@ export class Muya {
                         node.update({});
                 }
             });
+            if (modeChanged) {
+                for (const box of tree.domNode!.querySelectorAll<HTMLInputElement>('input.mu-task-list-checkbox'))
+                    box.disabled = isReadOnly;
+            }
             if (isReadOnly)
                 prepareReadingLinks(tree.domNode!);
         }
