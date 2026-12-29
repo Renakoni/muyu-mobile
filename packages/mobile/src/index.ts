@@ -1,5 +1,5 @@
 import { muyuProtocol as protocol } from '../package.json'
-import { openEditor } from './session'
+import { CommandError, commands, openEditor } from './session'
 
 export { openEditor }
 export type { EditorState, Snapshot } from './session'
@@ -44,15 +44,15 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
       if (type === 'open') {
         if (editor) return fail('ALREADY_OPEN')
         if (typeof markdown !== 'string') return fail('INVALID_MARKDOWN')
-        editor = openEditor(root, markdown, state => send('changed', state))
+        editor = openEditor(root, markdown, state => send('changed', state), send)
       } else if (!editor) {
         return fail('NOT_OPEN')
       } else if (type === 'snapshot') {
         return send('result', { requestId, ...editor.snapshot() })
       } else if (type === 'command') {
-        if (command !== 'focus' && command !== 'undo' && command !== 'redo') return fail('UNSUPPORTED_COMMAND')
-        if (editor.state().pendingComposition) return fail('COMPOSITION_PENDING')
-        editor.command(command)
+        if (typeof command !== 'string' || !commands.includes(command)) return fail('UNSUPPORTED_COMMAND')
+        const result = editor.command(command, message as Record<string, unknown>)
+        return send('result', { requestId, ...result })
       } else if (type === 'close') {
         const current = editor.snapshot()
         if (current.pendingComposition) return fail('COMPOSITION_PENDING')
@@ -62,8 +62,8 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
         return fail('UNSUPPORTED_REQUEST')
       }
       send('result', { requestId })
-    } catch {
-      fail('EDITOR_ERROR')
+    } catch (error) {
+      fail(error instanceof CommandError ? error.message : 'EDITOR_ERROR')
     }
   }
 
@@ -78,7 +78,7 @@ export function mount(root: HTMLElement, port: HostPort): () => void {
 
   mounted.add(root)
   try {
-    send('ready', { commands: ['focus', 'undo', 'redo'] })
+    send('ready', { commands })
   } catch (error) {
     unmount()
     throw error

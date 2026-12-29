@@ -1,48 +1,5 @@
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
-
-const bundle = resolve('../../dist/editor')
-const { assets } = JSON.parse(readFileSync(resolve(bundle, 'manifest.json'), 'utf8'))
-const origin = 'https://editor.test'
-
-// A native asset loader only serves packaged files. Never fetch a missing asset.
-test.beforeEach(async ({ page }) => {
-  await page.route('**/*', route => {
-    const url = new URL(route.request().url())
-    const file = url.pathname.slice(1)
-    if (url.origin !== origin || !Object.hasOwn(assets, file)) {
-      throw new Error('Request outside the offline bundle: ' + url.href)
-    }
-    return route.fulfill({ path: resolve(bundle, file) })
-  })
-})
-
-async function connect(page: Page) {
-  return page.evaluateHandle(() => {
-    const messages: Record<string, unknown>[] = []
-    let receive: ((raw: string) => void) | undefined
-    window.muyu!.mount({
-      send: raw => messages.push(JSON.parse(raw)),
-      listen(listener) {
-        receive = listener
-        return () => { receive = undefined }
-      },
-    })
-    const { protocol, instanceId } = messages[0]
-    let requestId = 0
-    return {
-      instanceId,
-      connected: () => Boolean(receive),
-      firstSettledChange: () => messages.find(m => m.type === 'changed' && !m.pendingComposition),
-      request(type: string, fields = {}) {
-        const count = messages.length
-        receive!(JSON.stringify({ protocol, instanceId, requestId: ++requestId, type, ...fields }))
-        return messages.length > count ? messages.at(-1) : undefined
-      },
-    }
-  })
-}
+import { expect, type Page } from '@playwright/test'
+import { connect, origin, test } from './host'
 
 test('the packaged editor loads and renders the same offline sample', async ({ page }) => {
   await page.goto(origin + '/index.html?demo')

@@ -25,3 +25,23 @@
 示例中用户跨段选择“乙丙”至“丁”，用输入法替换为“好”。实际的中间通知次数和修订号由事务决定。每个实例只打开一次，请求号从正整数开始严格递增。收到 `UNSUPPORTED_PROTOCOL` 停止接线，缺少命令或收到 `UNSUPPORTED_COMMAND` 时停用该操作。不同实例的消息直接丢弃。
 
 仅接受同一实例、修订未过期、含完整字符串且 `pendingComposition: false` 的快照。组词期间收到 `COMPOSITION_PENDING` 或未完成的快照时，等 `changed` 报告组词结束后重新取稿。写回完成只确认对应修订。用已接收的修订关闭，遇到 `STALE_REVISION` 留在原实例重新取稿。超时、渲染失败或 `EDITOR_ERROR` 保留最近的成功副本。关闭完成才能重挂并用新实例打开下一份文稿。
+
+## 工具栏
+
+命令参数和 `command` 在同一层。组词中请等待下一次提交。不要推测未公布的命令是否可用。无效参数返回 `INVALID_ARGUMENT`，未找到插入位置返回 `NO_SELECTION`。
+
+```json
+{"protocol":1,"instanceId":"example","requestId":5,"type":"command","command":"format","format":"strong"}
+```
+
+| command | 参数及行为 |
+| --- | --- |
+| `state` | 返回工具栏状态。页面还会在聚焦、选区或文稿变化后推送 `type:"state"`，不含正文 |
+| `focus`、`blur`、`selectAll` | 恢复或释放键盘焦点，按当前块、表格或全文选取 |
+| `undo`、`redo` | 在当前文稿历史中移动 |
+| `insertText`、`softBreak` | 用字符串 `text` 替换选区，或按 Shift+Enter 规则换行 |
+| `format` | `format` 取 `strong`、`em`、`del`、`inline_code`、`inline_math`、`mark` 或 `clear` |
+| `paragraph` | `block` 取 `paragraph`、`heading 1` 至 `heading 6`、`upgrade heading`、`degrade heading`、`blockquote`、`pre`、`hr`、`mathblock`、`ul-bullet`、`ol-order`、`ul-task`、`loose-list-item` 或 `reset-to-paragraph` |
+| `table` | `action:"create"` 带整数 `rows`（含表头，至少 2 行）和 `columns`（至少 1 列）。已有表格支持 `rowAbove`、`rowBelow`、`columnLeft`、`columnRight`、`deleteRow`、`deleteColumn`、`deleteTable`、`alignLeft`、`alignCenter`、`alignRight`、`alignNone` |
+
+工具栏状态含 `revision`、`pendingComposition`、`mode`、`focused`、`canUndo`、`canRedo`、`block`、`inTable`、`activeFormats`、`selection`（`none`、`caret`、`text`、`image` 或 `table`）及整数 `selectionToken`。打开异步面板前取一次 `state`，返回时仅在相同实例下将原令牌附在插入命令上。选区或修订已变时返回 `STALE_SELECTION`，让用户重新选择。

@@ -2,7 +2,7 @@ import type { JSONOp, JSONOpComponent, JSONOpList } from 'ot-json1';
 import type Content from '../block/base/content';
 import type Format from '../block/base/format';
 import type { Muya } from '../muya';
-import type { TSelectionState } from '../selection/types';
+import type { IResolvedTextSelection, TSelectionState } from '../selection/types';
 import type { TState } from '../state/types';
 import type { Nullable } from '../types';
 import type { ICompletedTransaction, ITransactionOptions } from './transactions';
@@ -386,22 +386,26 @@ export class Editor {
         if (!selection)
             return;
 
-        const { anchor: { block, offset }, isCollapsed, isSelectionInSameBlock } = selection;
+        const { anchor: { block, offset }, isCollapsed } = selection;
         if (key === EVENT_KEYS.Backspace && (!isCollapsed || offset !== 0 || !block.previousContentInContext()))
             return;
         if (key === EVENT_KEYS.Delete && (!isCollapsed || offset !== block.text.length || !block.nextContentInContext()))
             return;
 
         event.preventDefault();
+        this.applyBlockKey(selection, key, inputType === 'insertLineBreak');
+    }
+
+    applyBlockKey(selection: IResolvedTextSelection, key: string, shiftKey: boolean) {
         this.transact(() => {
-            if (isSelectionInSameBlock)
-                this.activeContentBlock = block;
+            if (selection.isSelectionInSameBlock)
+                this.activeContentBlock = selection.anchor.block;
             else
                 this.clipboard.cutHandler();
             // Use the block's key semantics without dispatching another DOM event.
             this.activeContentBlock?.keydownHandler(new KeyboardEvent('keydown', {
                 key,
-                shiftKey: inputType === 'insertLineBreak',
+                shiftKey,
                 cancelable: true,
             }));
         });

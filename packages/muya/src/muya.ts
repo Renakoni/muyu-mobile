@@ -12,11 +12,14 @@ import type { IMuyaOptions, Nullable } from './types';
 import Format from './block/base/format';
 import { canTurnInto, insertBlockBelowByLabel, insertFrontMatterAtStart, replaceBlockByLabel } from './block/blockTransforms';
 import { getHeadingFoldState, revealBlock, setHeadingFoldState } from './block/folding';
+import TableBodyCell from './block/gfm/table/cell';
 import { canConvertGithubAlert, convertGithubAlert } from './block/githubAlerts';
 import { ScrollPage } from './block/scrollPage';
+import { cutSelection, insertTextAtCursor, removeWholeTable } from './clipboard/cut';
 import emptyStates from './config/emptyStates';
 import {
     CLASS_NAMES,
+    EVENT_KEYS,
     MUYA_DEFAULT_OPTIONS,
     URL_REG,
 } from './config/index';
@@ -323,6 +326,14 @@ export class Muya {
             setHeadingFoldState(this.editor.scrollPage, state);
     }
 
+    get canUndo() {
+        return this.canMutate && this.editor.history.canUndo();
+    }
+
+    get canRedo() {
+        return this.canMutate && this.editor.history.canRedo();
+    }
+
     undo() {
         if (!this.canMutate)
             return;
@@ -494,6 +505,26 @@ export class Muya {
 
     selectAll() {
         this.editor.selection.selectAll();
+    }
+
+    insertText(text: string) {
+        const selection = this.editor.selection.getTextSelection();
+        if (!this.canMutate || !selection)
+            return false;
+        this.transact(() => {
+            if (!selection.isSelectionInSameBlock)
+                cutSelection(this.editor.clipboard);
+            insertTextAtCursor(this.editor.clipboard, text);
+        });
+        return true;
+    }
+
+    insertLineBreak() {
+        const selection = this.editor.selection.getTextSelection();
+        if (!this.canMutate || !selection)
+            return false;
+        this.transact(() => this.editor.applyBlockKey(selection, EVENT_KEYS.Enter, true));
+        return true;
     }
 
     format(type: string) {
@@ -1089,6 +1120,59 @@ export class Muya {
             block.parent!.insertAfter(newTable, block);
 
         newTable.firstContentInDescendant()?.setCursor(0, 0, true);
+    }
+
+    /** Edit the cell at the focus end without exposing a live table to the host. */
+    updateTable(action: string): boolean {
+        if (!this.canMutate)
+            return false;
+        const selection = this.getSelection();
+        const cell = selection?.kind === SelectionType.TABLE
+            ? selection.context.focusCell
+            : selection?.kind === SelectionType.TEXT ? selection.context.focusBlock.parent : null;
+        if (!(cell instanceof TableBodyCell))
+            return false;
+        const { table } = cell;
+        let { rowOffset: row, columnOffset: column } = cell;
+        return this.transact(() => {
+            if (action === 'deleteTable' || (action === 'deleteRow' && table.rowCount === 1)
+                || (action === 'deleteColumn' && table.columnCount === 1)) {
+                removeWholeTable(this.editor.clipboard, table);
+                return true;
+            }
+            switch (action) {
+                case 'rowAbove':
+                case 'rowBelow':
+                    if (action === 'rowBelow')
+                        row++;
+                    table.insertRow(row);
+                    break;
+                case 'columnLeft':
+                case 'columnRight':
+                    if (action === 'columnRight')
+                        column++;
+                    table.insertColumn(column);
+                    break;
+                case 'deleteRow':
+                    table.removeRow(row);
+                    row = Math.min(row, table.rowCount - 1);
+                    break;
+                case 'deleteColumn':
+                    table.removeColumn(column);
+                    column = Math.min(column, table.columnCount - 1);
+                    break;
+                case 'alignLeft':
+                case 'alignRight':
+                case 'alignCenter':
+                case 'alignNone':
+                    table.alignColumn(column, action.slice(5).toLowerCase());
+                    return true;
+                default:
+                    return false;
+            }
+            table.cellAt(row, column)?.firstContentInDescendant()?.setCursor(0, 0, true);
+            return true;
+        });
     }
 
     /**
