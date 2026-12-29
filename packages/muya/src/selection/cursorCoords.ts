@@ -15,8 +15,11 @@ export function getCursorCoords(preferEnd = false): DOMRect | null {
                 // returns no range rect for the caret inside its newline.
                 if (isElement(node))
                     rects = node.getClientRects();
-                else if (range.collapsed && node.textContent === '\n')
-                    rects = node.parentElement?.getClientRects() ?? null;
+                else if (range.collapsed && node.textContent === '\n') {
+                    const line = node.parentElement?.getBoundingClientRect();
+                    // An unmeasurable line must still defer arrow navigation to the browser.
+                    return line?.height ? line : null;
+                }
             }
 
             // Chromium exposes both sides of a soft wrap for a collapsed
