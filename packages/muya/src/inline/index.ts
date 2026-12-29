@@ -37,7 +37,7 @@ class InlineEngine {
                 selectedImage: selected ? { block: selected.block, range: { ...selected.imageInfo.token.range } } : null,
                 translate: text => muya.i18n.t(text),
             };
-        }, new ImageMounts(muya.domNode));
+        }, new ImageMounts(muya.domNode, () => muya.editor.scrollPage?.stagedBlock?.domNode));
     }
 
     private _tokenizer(block: Format, highlights: IHighlight[]) {
@@ -56,10 +56,12 @@ class InlineEngine {
         if (!scrollPage)
             return;
 
-        scrollPage.breadthFirstTraverse((node) => {
-            if (node.isContent())
-                node.update();
-        });
+        for (const tree of [scrollPage, scrollPage.stagedBlock]) {
+            tree?.breadthFirstTraverse((node) => {
+                if (node.isContent())
+                    node.update();
+            });
+        }
     }
 
     setImagePreview(src: string, preview: string): void {

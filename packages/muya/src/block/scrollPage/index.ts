@@ -6,12 +6,14 @@ import type TreeNode from '../base/treeNode';
 import type { IConstructor, TBlockPath } from '../types';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { transferHeadingId } from '../../state/getTOC';
+import { isAnyListState, isTableState } from '../../state/types';
 import { ChangeSource } from '../../types';
 import { getDefer, isHTMLElement, isMouseEvent } from '../../utils';
 import logger from '../../utils/logger';
 import Parent from '../base/parent';
 
 const debug = logger('scrollpage:');
+const BATCH_SIZE = 256;
 
 interface IBlurFocus {
     blur: Nullable<Content>;
@@ -24,6 +26,7 @@ export class ScrollPage extends Parent {
     // The model already contains the entire document. Only this view's
     // unmounted suffix is deferred. Edits to the prefix can change its length.
     private _pending: TState[] = [];
+    private _staged?: Parent;
     private _frame: number | undefined;
     private _completion?: ReturnType<typeof getDefer<boolean>>;
 
@@ -105,6 +108,12 @@ export class ScrollPage extends Parent {
         return this._pending.length > 0;
     }
 
+    // A staged container can change presentation with the page, but is not
+    // part of the selectable tree until all of its rows or items are ready.
+    get stagedBlock() {
+        return this._staged;
+    }
+
     get pendingMount() {
         if (!this.isMounting)
             return null;
@@ -121,21 +130,51 @@ export class ScrollPage extends Parent {
         }
     }
 
+    private _buildBlock(state: TState, deadline: number): Parent | null {
+        // Always materialize the first block so open has an editing target.
+        // Later compound blocks can span frames without exposing partial tables
+        // or lists to selection, clipboard and structural edits.
+        if (isAnyListState(state) || isTableState(state)) {
+            const width = isTableState(state) ? state.children[0]?.children.length || 1 : 1;
+            const count = Math.max(1, Math.floor(BATCH_SIZE / width));
+            if (this._staged || (deadline !== Infinity && state.children.length > count)) {
+                const block: Parent = this._staged ??= ScrollPage.loadBlock(state.name).create(this.muya, { ...state, children: [] });
+                const parent = isTableState(state) ? block.firstChild as Parent : block;
+                const children: Parent[] = [];
+                let index = parent.length();
+                do {
+                    const child = state.children[index++];
+                    children.push(ScrollPage.loadBlock(child.name).create(this.muya, child));
+                } while (index < state.children.length && children.length < count && performance.now() < deadline);
+                parent.append(...children);
+                if (index < state.children.length)
+                    return null;
+                this._staged = undefined;
+                return block;
+            }
+        }
+        return ScrollPage.loadBlock(state.name).create(this.muya, state);
+    }
+
     private _appendBatch(deadline: number) {
         const blocks: Parent[] = [];
         // A cold first render can use the entire frame on one paragraph.
         // Keep a screen of neighbours available for immediate native selection.
         const minimum = this.children.head ? 1 : 24;
-        while (this.isMounting && blocks.length < 256) {
-            const state = this._pending.pop()!;
-            const block = ScrollPage.loadBlock(state.name).create(this.muya, state);
+        while (this.isMounting && blocks.length < BATCH_SIZE) {
+            const state = this._pending[this._pending.length - 1];
+            const block = this._buildBlock(state, this.children.head || blocks.length ? deadline : Infinity);
+            if (!block)
+                break;
+            this._pending.pop();
             if (state.name === 'atx-heading' || state.name === 'setext-heading')
                 transferHeadingId(state, block);
             blocks.push(block);
             if (deadline !== Infinity && blocks.length >= minimum && performance.now() >= deadline)
                 break;
         }
-        this.append(...blocks);
+        if (blocks.length)
+            this.append(...blocks);
     }
 
     private _mountFrame = () => {
@@ -156,6 +195,7 @@ export class ScrollPage extends Parent {
         this._frame = undefined;
         this._completion?.resolve(!this.isMounting);
         this._completion = undefined;
+        this._staged = undefined;
         this._pending = [];
         this.domNode!.removeAttribute('aria-busy');
     }

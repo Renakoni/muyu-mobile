@@ -232,18 +232,23 @@ export class Muya {
         domNode.setAttribute('tabindex', '0');
         domNode.setAttribute('role', isReadOnly ? 'document' : 'textbox');
         domNode.setAttribute('aria-label', this.i18n.t(isReadOnly ? 'Read-only document' : 'Document'));
-        this.editor.scrollPage?.breadthFirstTraverse((node) => {
-            if (node.isParent() && isReadOnly)
-                node.active = false;
-            if (node.isContent()) {
-                if (node.domNode?.getAttribute('contenteditable') !== contentEditable)
-                    node.domNode?.setAttribute('contenteditable', contentEditable);
-                if (isReadOnly || modeChanged)
-                    node.update({});
-            }
-        });
-        if (isReadOnly)
-            prepareReadingLinks(domNode);
+        const { scrollPage } = this.editor;
+        for (const tree of [scrollPage, scrollPage?.stagedBlock]) {
+            if (!tree)
+                continue;
+            tree.breadthFirstTraverse((node) => {
+                if (node.isParent() && isReadOnly)
+                    node.active = false;
+                if (node.isContent()) {
+                    if (node.domNode?.getAttribute('contenteditable') !== contentEditable)
+                        node.domNode?.setAttribute('contenteditable', contentEditable);
+                    if (isReadOnly || modeChanged)
+                        node.update({});
+                }
+            });
+            if (isReadOnly)
+                prepareReadingLinks(tree.domNode!);
+        }
         this.editor.searchModule.refresh();
     }
 
@@ -284,6 +289,9 @@ export class Muya {
         if (this.editor.scrollPage) {
             this.domNode.setAttribute('aria-label', this.i18n.t(this.isReadOnly ? 'Read-only document' : 'Document'));
             refreshLocale(this.domNode, this.i18n, previousDiagramLabel);
+            const staged = this.editor.scrollPage.stagedBlock?.domNode;
+            if (staged)
+                refreshLocale(staged, this.i18n, previousDiagramLabel);
         }
     }
 

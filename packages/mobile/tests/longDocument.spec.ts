@@ -61,6 +61,40 @@ test('a prefix insertion shifts a pending outline target without forcing the res
   await expect(page.locator('h1')).toHaveCount(2)
 })
 
+test('a large list and table leave the leading paragraph editable without exposing partial containers', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  const row = '| 春 '.repeat(32) + '|\n'
+  const table = row + '| --- '.repeat(32) + '|\n' + row.repeat(32)
+  const list = '- [最后链接](https://example.test/tail)\n' + '- 初夏\n'.repeat(999)
+  const result = await host.evaluate(async (h, { table, list }) => {
+    const original = '开头\n\n' + list + '\n' + table + '\n## 尾声\n'
+    h.request('open', { markdown: original })
+    const loading = !!document.querySelector('[aria-busy=true]')
+    const rows = document.querySelectorAll('li, tr').length
+    h.command('insertText', { text: '新' })
+    const changed = h.request('snapshot')?.markdown
+    const jump = (h.command('outline')!.items as { id: string }[])[0].id
+    h.command('undo')
+    const restored = h.request('snapshot')?.markdown
+    h.command('mode', { mode: 'read' })
+    const search = await h.commandAsync('search', { query: '初夏' })
+    h.command('search', { query: '' })
+    return { loading, rows, original, changed, restored, search, target: h.command('jump', { id: jump })?.type }
+  }, { table, list })
+  expect(result.loading).toBe(true)
+  expect(result.rows).toBe(0)
+  expect(result.changed).toBe('新' + result.original.replaceAll('| 春 ', '| 春  '))
+  expect(result.restored).toBe(result.original)
+  expect(result.search).toMatchObject({ count: 999 })
+  expect(result.target).toBe('result')
+  await expect(page.locator('li')).toHaveCount(1000)
+  await expect(page.locator('tr')).toHaveCount(33)
+  await expect(page.getByRole('link', { name: '最后链接' })).toHaveCount(1)
+  await expect(page.locator('.mu-editor [contenteditable=true]')).toHaveCount(0)
+  await expect(page.locator('h2')).toBeInViewport()
+})
+
 test('select all during loading covers the full document and undo restores its tail once', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
