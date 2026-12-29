@@ -2,7 +2,7 @@ import type Content from '../block/base/content';
 import type TreeNode from '../block/base/treeNode';
 import type { IHighlight } from '../inline/model/types';
 import type { Muya } from '../muya';
-import type { IAnchorFocusInfo, ISelectionEndpoint, TSelectionState } from '../selection/types';
+import type { IAnchorFocusInfo, IRenderCursor, ISelectionEndpoint, TSelectionState } from '../selection/types';
 import type { IMatch, IReplaceOption, ISearchOption } from './types';
 import { unfoldAllSections } from '../block/folding';
 import { CLASS_NAMES, DEFAULT_SEARCH_OPTIONS } from '../config';
@@ -180,11 +180,17 @@ export class Search {
         }
 
         const targets = blocks ?? new Set([...this._renderedMatches.keys(), ...matchesMap.keys()]);
+        // Read the caret before writing any highlights. A native selection
+        // read after each block update would force a layout per result.
+        const selection = this._muya.editor.selection.getTextSelection();
+        const cursor = selection?.isSelectionInSameBlock
+            ? { block: selection.anchor.block, anchor: selection.anchor, focus: selection.focus }
+            : undefined;
         for (const block of targets)
-            this._renderHighlights(block, matchesMap.get(block) ?? []);
+            this._renderHighlights(block, matchesMap.get(block) ?? [], cursor?.block === block ? cursor : undefined);
     }
 
-    private _renderHighlights(block: Content, highlights: IHighlight[]): void {
+    private _renderHighlights(block: Content, highlights: IHighlight[], cursor?: IRenderCursor): void {
         if (!block.outMostBlock) {
             this._renderedMatches.delete(block);
             return;
@@ -202,8 +208,7 @@ export class Search {
 
         const isActive = highlights.some(h => h.active);
         // Keep syntax at the editing caret visible, including trailing spaces (#6026).
-        const cursor = block.getCursor();
-        block.update(cursor ? { ...cursor, block } : undefined, highlights);
+        block.update(cursor, highlights);
 
         // Blur can re-render the block with highlights from this cache.
         const rendered = highlights.length
