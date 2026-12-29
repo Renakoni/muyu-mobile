@@ -38,10 +38,10 @@ afterEach(() => {
         delete (window as Partial<Window>).MUYA_VERSION;
 });
 
-function bootMuya(markdown: string): Muya {
+function bootMuya(markdown: string, preserveSource = false): Muya {
     const host = document.createElement('div');
     document.body.appendChild(host);
-    const muya = new Muya(host, { markdown } as ConstructorParameters<typeof Muya>[1]);
+    const muya = new Muya(host, { markdown, preserveSource });
     muya.init();
     bootedHosts.push(muya.domNode);
     return muya;
@@ -119,6 +119,29 @@ const cases: Array<[string, string, string]> = [
 ];
 
 describe('muya replaceContent — single undo boundary', () => {
+    it('retains exact source across history serialization and branch changes', () => {
+        const muya = bootMuya('甲\r\n\r\n\r\n乙', true);
+        placeCursorOnFirstBlock(muya);
+        muya.insertText('一二');
+        expect(muya.getMarkdown()).toBe('一二甲\n\n乙\n');
+        expect(muya.replaceContent('一二甲\n\n\n乙')).toBe(true);
+        expect(muya.replaceContent('一二甲\n\n\n乙')).toBe(false);
+        const history = JSON.parse(JSON.stringify(muya.getHistory()));
+        muya.clearHistory();
+        muya.setHistory(history);
+        muya.undo();
+        expect(muya.getMarkdown()).toBe('一二甲\n\n乙\n');
+        muya.undo();
+        expect(muya.getMarkdown()).toBe('甲\r\n\r\n\r\n乙');
+        muya.redo();
+        muya.redo();
+        expect(muya.getMarkdown()).toBe('一二甲\n\n\n乙');
+        muya.undo();
+        muya.replaceContent('');
+        expect(muya.canRedo).toBe(false);
+        expect(muya.getMarkdown()).toBe('');
+    });
+
     it.each(cases)(
         'records ONE boundary and round-trips: %s',
         async (_name, before, after) => {

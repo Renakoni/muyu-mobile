@@ -627,7 +627,7 @@ export class Editor {
         return this.transactions.apply(operation, { selection, source });
     }
 
-    replayContents(operation: JSONOp, selection: Nullable<TSelectionState>, rebuild = false) {
+    replayContents(operation: JSONOp, selection: Nullable<TSelectionState>, rebuild = false, markdown?: string) {
         if (!this._muya.canMutate)
             return;
         const focused = document.activeElement;
@@ -636,6 +636,7 @@ export class Editor {
                 selection,
                 history: 'ignore',
                 replay: true,
+                markdown,
                 view: rebuild ? 'rebuild' : 'incremental',
             });
         }
@@ -650,14 +651,18 @@ export class Editor {
     private _commitTransaction(transaction: ICompletedTransaction) {
         const { operation, blockOperation, view, selection, source, history, recordSelection, replay } = transaction;
         const before = this.jsonState.rawState;
-        if (history === 'separate' && operation !== null)
+        const sourceOnly = operation === null && transaction.markdown !== undefined;
+        if (history === 'separate' && (operation !== null || sourceOnly))
             this.history.recordRebuild(operation, before, recordSelection !== undefined ? recordSelection : selection);
 
         this.isUpdating = true;
         try {
             const commit = () => {
-                this.jsonState.apply(operation);
-                this._updateBlocks(blockOperation, view, selection, () => this.jsonState.getState());
+                this.jsonState.apply(operation, transaction.markdown);
+                if (sourceOnly)
+                    this._restoreSelection(selection);
+                else
+                    this._updateBlocks(blockOperation, view, selection, () => this.jsonState.getState());
                 if (replay && !selection)
                     this.selection.clear();
                 debug.log(JSON.stringify(operation));
@@ -670,6 +675,7 @@ export class Editor {
                         this.jsonState.rawState,
                         history === 'merge' || history === 'isolated',
                         recordSelection ?? null,
+                        sourceOnly,
                     ),
                 );
             };

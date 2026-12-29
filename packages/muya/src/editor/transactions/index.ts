@@ -16,13 +16,15 @@ export interface ITransactionOptions {
     view?: 'incremental' | 'rebuild';
     history?: 'merge' | 'isolated' | 'separate' | 'ignore';
     replay?: boolean;
+    markdown?: string;
     recordSelection?: Nullable<TSelectionState>;
 }
 
-export interface ICompletedTransaction extends Required<Omit<ITransactionOptions, 'recordSelection' | 'view'>> {
+export interface ICompletedTransaction extends Required<Omit<ITransactionOptions, 'recordSelection' | 'view' | 'markdown'>> {
     view: 'incremental' | 'rebuild' | 'mutated';
     operation: JSONOp;
     blockOperation: JSONOp;
+    markdown?: string;
     recordSelection?: Nullable<TSelectionState>;
 }
 
@@ -251,6 +253,7 @@ export class EditTransactions {
             view,
             history,
             replay: options.replay ?? false,
+            markdown: options.markdown,
             source: options.source ?? ChangeSource.User,
             selection: options.selection ?? null,
             recordSelection: options.recordSelection,

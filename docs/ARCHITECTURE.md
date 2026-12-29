@@ -30,6 +30,10 @@ muyu-mobile/
 
 以 [上游公开入口](https://github.com/marktext/marktext/blob/b35418715b83cc1f83b66014a1d12c52886966fb/packages/muya/src/index.ts) 为边界。Markdown 解析与序列化、块模型、富文本渲染、选区、撤销重做和编辑事务都留在这里。通用编辑错误在这里修复。尽量保持上游目录与 API，方便吸收后续变更。
 
+移动会话在创建 Muya 时开启 `preserveSource`。此时 `getMarkdown()` 在打开、源码交接和恢复到这些历史位置时返回原文。首次富文本修改后按模型序列化。原文只关联对应的模型版本和撤销记录，连续输入不逐次保存全文。默认使用 Muya 的其他调用方仍按模型序列化。
+
+仅空行或行尾变化也可能需要一次撤销。开启 `preserveSource` 后，`replaceContent` 会为这类源码变化记录 `operation: null` 与对应的 `markdown`，恢复时发送 `json-change`，其 `op` 为 `null` 且 `sourceOnly` 为真。常规输入合并成空操作时不产生这类记录。序列化历史的调用方应将它与对应文稿一起保管。
+
 ### `packages/mobile` 负责把内核交给宿主
 
 同一个包内有两个职责，初期无需单独拆包。
