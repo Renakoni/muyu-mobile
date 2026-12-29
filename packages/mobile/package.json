@@ -1,5 +1,7 @@
 {
   "name": "muyu-mobile-editor",
+  "version": "0.1.0",
+  "muyuProtocol": 1,
   "private": true,
   "type": "module",
   "exports": "./src/index.ts",

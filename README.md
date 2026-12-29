@@ -42,6 +42,7 @@ flowchart TB
 - `pnpm typecheck` 先生成 Muya 的公开类型，再检查移动层。
 - `pnpm test` 重新构建并用 Chromium 和 WebKit 测试产物。初次运行需准备浏览器，可用 `pnpm -C packages/mobile exec playwright install chromium webkit`。下载前把 `PLAYWRIGHT_BROWSERS_PATH` 设为本地缓存目录，执行测试时保持相同设置。
 - `pnpm test:muya` 运行上游内核单测。规范与行内用例分别使用 `pnpm -C packages/muya test:spec` 和 `pnpm -C packages/muya test:inline-spec`。
+- `pnpm archive` 使用 Python 3 标准库校验刚刚测过的 `dist/editor/`，生成 `dist/muyu-editor-<version>.zip` 和对应的 `.zip.sha256`。入口位于归档根目录，分发时保留 `licenses/`。宿主固定 ZIP 的 SHA-256，替换版本时一起更新摘要。详见[离线包和协议样例](docs/PROTOCOL.md)。
 
 ## 启动三个 Codex 会话
 

@@ -1,3 +1,4 @@
+import { muyuProtocol as protocol } from '../package.json'
 import { openEditor } from './session'
 
 export { openEditor }
@@ -12,7 +13,6 @@ const mounted = new WeakSet<HTMLElement>()
 
 export function mount(root: HTMLElement, port: HostPort): () => void {
   if (mounted.has(root)) throw new Error('Editor already mounted')
-  const protocol = 1
   const instanceId = crypto.getRandomValues(new Uint32Array(4)).join('-')
   let editor: ReturnType<typeof openEditor> | undefined
   let lastRequestId = 0

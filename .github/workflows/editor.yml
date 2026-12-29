@@ -1,0 +1,58 @@
+name: Shared editor
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C packages/muya lint:types
+      - run: pnpm -C packages/muya check-circular
+      - name: Install Pandoc for list comparisons
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends pandoc
+      - run: pnpm test:muya
+      - run: pnpm -C packages/muya test:spec
+      - run: pnpm -C packages/muya test:inline-spec
+
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm -C packages/mobile exec playwright install --with-deps chromium webkit
+      - run: pnpm test
+      - run: pnpm archive
+      - uses: actions/upload-artifact@v7
+        with:
+          name: muyu-editor-${{ github.sha }}
+          path: dist/muyu-editor-*.zip*
+          if-no-files-found: error
+          compression-level: 0
