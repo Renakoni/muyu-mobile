@@ -10,7 +10,7 @@ import TreeNode from '../../block/base/treeNode';
 import { ScrollPage } from '../../block/scrollPage';
 import { BACK_HASH, BRACKET_HASH, CLASS_NAMES, EVENT_KEYS, isOsx } from '../../config';
 import Selection from '../../selection';
-import { offsetInBlockAtPoint } from '../../selection/dom';
+import { getTextContent, offsetInBlockAtPoint } from '../../selection/dom';
 import { createTextSelectionState } from '../../selection/state';
 import { ChangeSource } from '../../types';
 import {
@@ -712,6 +712,12 @@ class Content extends TreeNode {
         else if (event.type === 'compositionend') {
             this.isComposed = false;
             this._consumeCompositionAnchor();
+            if (!this.getCursor() || !this.domNode!.contains(document.getSelection()?.anchorNode ?? null)) {
+                // The regular input handler also places a caret. Preserve the new selection.
+                this.text = getTextContent(this.domNode!, [CLASS_NAMES.MU_MATH_RENDER, CLASS_NAMES.MU_RUBY_RENDER]);
+                this.update();
+                return;
+            }
             // Because the compose event will not cause `input` event, So need call `inputHandler` by ourself
             this.inputHandler(event);
         }

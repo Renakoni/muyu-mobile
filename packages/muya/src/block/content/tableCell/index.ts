@@ -258,10 +258,15 @@ class TableCellContent extends Format {
         }
         else if (event.type === 'compositionend' && this._hasZeroWidthSpaceAtBeginning) {
             this._hasZeroWidthSpaceAtBeginning = false;
-            const { text } = this;
-            const offset = text.length - 1;
-            this.text = text.substring(0, offset);
-            this.setCursor(offset, offset, true);
+            // Some IMEs replace the seed entirely. Never truncate a committed character.
+            const text = this.text.replace(/^\u200B|\u200B$/, '');
+            if (text === this.text)
+                return;
+            this.text = text;
+            if (this.getCursor() && this.domNode!.contains(document.getSelection()?.anchorNode ?? null))
+                this.setCursor(text.length, text.length, true);
+            else
+                this.update();
         }
     }
 }

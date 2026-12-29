@@ -428,6 +428,8 @@ class Format extends Content {
 
     override blurHandler() {
         super.blurHandler();
+        if (this.isComposed)
+            return;
         const needRender = this.checkNeedRender();
         if (needRender)
             this.update();

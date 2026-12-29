@@ -201,3 +201,53 @@ test('cross-block IME replacement protects the range from early handoff', async 
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: original })
   expect(await page.evaluate(() => getSelection()!.toString())).toBe('乙丙\n\n丁')
 })
+
+test('an IME commit belongs to its original paragraph after the caret moves', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '原文\n\n下段\n' })
+    h.request('command', { command: 'focus' })
+  })
+  await page.keyboard.press('End')
+  const editor = page.getByRole('textbox')
+  await editor.dispatchEvent('compositionstart')
+  await editor.evaluate(root => {
+    const [first, second] = root.querySelectorAll('p .mu-content')
+    first.textContent = '原文中文'
+    getSelection()!.collapse(document.createTreeWalker(second, NodeFilter.SHOW_TEXT).nextNode(), 1)
+  })
+  await editor.dispatchEvent('compositionend', { data: '中文' })
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({
+    markdown: '原文中文\n\n下段\n', pendingComposition: false,
+  })
+  await page.keyboard.insertText('一')
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文中文\n\n下一段\n' })
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文中文\n\n下段\n' })
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '原文\n\n下段\n' })
+})
+
+test('an IME can replace the placeholder in an empty table cell', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  await host.evaluate(h => {
+    h.request('open', { markdown: '|  | 乙 |\n| --- | --- |\n| 丙 | 丁 |\n' })
+    h.request('command', { command: 'focus' })
+  })
+  const initial = await host.evaluate(h => h.request('snapshot'))
+  const editor = page.getByRole('textbox')
+  await editor.dispatchEvent('compositionstart')
+  await editor.evaluate(root => {
+    const cell = root.querySelector('.mu-table-cell-content')!
+    cell.textContent = '甲🌱'
+    getSelection()!.collapse(cell.firstChild, 3)
+  })
+  await editor.dispatchEvent('compositionend', { data: '甲🌱' })
+  const saved = await host.evaluate(h => h.request('snapshot'))
+  expect(saved!.markdown).toContain('甲🌱')
+  expect(saved!.markdown).not.toContain('\u200B')
+  await host.evaluate(h => h.request('command', { command: 'undo' }))
+  expect((await host.evaluate(h => h.request('snapshot')))!.markdown).toBe(initial!.markdown)
+})
