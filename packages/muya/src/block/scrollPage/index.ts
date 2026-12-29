@@ -52,16 +52,8 @@ export class ScrollPage extends Parent {
     }
 
     static create(muya: Muya, state: TState[], progressive = false) {
-        const scrollPage = new ScrollPage(muya);
-
-        scrollPage._pending = state.slice().reverse();
-        if (progressive)
-            scrollPage._mountFrame();
-        else
-            scrollPage.finishMount();
-
-        if (scrollPage.isMounting)
-            scrollPage.domNode!.setAttribute('aria-busy', 'true');
+        const scrollPage = new ScrollPage(muya, progressive);
+        scrollPage._mount(state);
         scrollPage.parent!.domNode!.appendChild(scrollPage.domNode!);
 
         return scrollPage;
@@ -71,7 +63,7 @@ export class ScrollPage extends Parent {
         return [];
     }
 
-    constructor(muya: Muya) {
+    constructor(muya: Muya, private readonly _progressive = false) {
         super(muya);
         // muya is not extends Parent, but it is the parent of scrollPage.
         // ScrollPage is the tree root; widening the base `TreeNode.parent`
@@ -179,6 +171,16 @@ export class ScrollPage extends Parent {
             this.append(...blocks);
     }
 
+    private _mount(state: TState[]) {
+        this._pending = state.slice().reverse();
+        if (this._progressive)
+            this._mountFrame();
+        else
+            this.finishMount();
+        if (this.isMounting)
+            this.domNode!.setAttribute('aria-busy', 'true');
+    }
+
     private _mountFrame = () => {
         this._cancelScheduledBatch();
         // A full-tree request can afford larger batches to avoid repeatedly
@@ -231,8 +233,7 @@ export class ScrollPage extends Parent {
         this.cancelMount();
         this.muya.ui.hideAllFloatTools();
         this.empty();
-        this._pending = state.slice().reverse();
-        this.finishMount();
+        this._mount(state);
     }
 
     /** One undo step, preserving adjacent block instances; the caller restores the replacement's selection. */
