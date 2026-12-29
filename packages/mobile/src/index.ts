@@ -1,5 +1,6 @@
 import { muyuProtocol as protocol } from '../package.json'
-import { CommandError, commands, openEditor } from './session'
+import { CommandError } from './commands'
+import { commands, openEditor } from './session'
 
 export { openEditor }
 export type { EditorState, Snapshot } from './session'
