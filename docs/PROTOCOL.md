@@ -1,6 +1,6 @@
 # 离线包和协议样例
 
-执行 `pnpm install --frozen-lockfile`、`pnpm test`、`pnpm archive`。测试用受限的本地资源映射加载生产包。归档不重新构建，核对全部文件后写出 ZIP。不同工具版本可能产生不同的压缩字节，三个宿主可直接复用同一归档。
+执行 `pnpm install --frozen-lockfile`、`pnpm test`、`pnpm archive`。测试用受限的本地资源映射加载生产包。归档不重新构建，核对包版本、内核版本、协议、许可和全部资源摘要，拒绝源码映射和未支持的文件类型，随后写出 ZIP。不同工具版本可能产生不同的压缩字节，三个宿主可直接复用同一归档。
 
 分发时固定来自可信构建的 ZIP 摘要。将内容解压到本地资源根下，按 `manifest.json` 的 `entry` 加载 `index.html`，只允许映射清单内的资源。保留 `licenses/` 中的 Muya、字体、Unicode 和依赖声明。清单中的 `version` 是离线包版本，`coreVersion` 是 Muya 包版本，`protocol` 是通信协议版本。每个 `assets` 键为相对路径，值为文件原始字节的 SHA-256 小写十六进制。按键升序将对象序列化为无空白的 UTF-8 JSON，再取 SHA-256 得到 `digest`。清单本身不在 `assets` 内。
 
@@ -10,7 +10,7 @@
 
 ```jsonl
 {"protocol":1,"instanceId":"example","type":"ready","commands":["focus","blur","undo","redo","state","selectAll","insertText","softBreak","format","paragraph","table","style","mode","search","find","replace","outline","jump","export","link","image","reloadImages"]}
-{"protocol":1,"instanceId":"example","requestId":1,"type":"open","markdown":"甲乙丙\n\n丁戊己\n"}
+{"protocol":1,"instanceId":"example","requestId":1,"type":"open","locale":"zh-Hans-CN","markdown":"甲乙丙\n\n丁戊己\n"}
 {"protocol":1,"instanceId":"example","type":"result","requestId":1}
 {"protocol":1,"instanceId":"example","requestId":2,"type":"command","command":"focus"}
 {"protocol":1,"instanceId":"example","type":"result","requestId":2}
@@ -23,6 +23,8 @@
 ```
 
 示例中用户跨段选择“乙丙”至“丁”，用输入法替换为“好”。实际的中间通知次数和修订号由事务决定。每个实例只打开一次，请求号从正整数开始严格递增。收到 `UNSUPPORTED_PROTOCOL` 停止接线，缺少命令或收到 `UNSUPPORTED_COMMAND` 时停用该操作。不同实例的消息直接丢弃。
+
+`open.locale` 可选，传宿主界面的 BCP 47 语言标签，省略时取 `navigator.language`。`style.locale` 可在运行中切换界面语言，保留折叠、选区和撤销历史。支持德语、英语、西班牙语、法语、意大利语、日语、韩语、荷兰语、波兰语、葡萄牙语、俄语、土耳其语和简繁中文。中文按文字及地区选择，如 `zh-HK` 使用繁体。缺少对应资源时使用英语，无效标签返回 `INVALID_ARGUMENT`。
 
 仅接受同一实例、修订未过期、含完整字符串且 `pendingComposition: false` 的快照。组词期间收到 `COMPOSITION_PENDING` 或未完成的快照时，等 `changed` 报告组词结束后重新取稿。写回完成只确认对应修订。用已接收的修订关闭，遇到 `STALE_REVISION` 留在原实例重新取稿。超时、渲染失败或 `EDITOR_ERROR` 保留最近的成功副本。关闭完成才能重挂并用新实例打开下一份文稿。
 
@@ -43,10 +45,10 @@
 | command | 参数及行为 |
 | --- | --- |
 | `state` | 返回工具栏状态。页面还会在聚焦、选区或文稿变化后推送 `type:"state"`，不含正文 |
-| `style` | 可选 `fontSize`（正数，已含系统缩放的 CSS 像素）、`lineHeight`（倍数 ≥ 1）、`dark`（布尔）、`background`、`foreground`、`accent`（`#RRGGBB`）。可在组词中更新，不重建文稿 |
+| `style` | 可选 `locale`、`fontSize`（正数，已含系统缩放的 CSS 像素）、`lineHeight`（倍数 ≥ 1）、`dark`（布尔）、`background`、`foreground`、`accent`（`#RRGGBB`）。可在组词中更新，不重建文稿 |
 | `focus`、`blur`、`selectAll` | 恢复或释放键盘焦点，或选取全文 |
 | `mode` | `mode` 取 `edit`、`read` 或 `source`。阅读时拒绝写入并返回 `READ_ONLY`。源码输入立即计入修订，交回后模型变更记作一次撤销，文本未动时恢复原选区 |
-| `search` | 字符串 `query`，布尔值 `caseSensitive`、`wholeWord` 默认关闭。空查询退出，期间未修改时恢复原选区 |
+| `search` | 字符串 `query`，布尔值 `caseSensitive`、`wholeWord` 默认关闭。源码模式按实际换行滚动至命中，保留宿主搜索框焦点。空查询退出，期间未修改时恢复原选区 |
 | `find`、`replace` | `direction` 为 `next` 或 `previous`。替换传 `replacement` 和可选布尔值 `all`。三种搜索命令都返回 `count` 与从零开始的 `index`，无结果时为 -1 |
 | `outline`、`jump` | 阅读或编辑时取 `items`，每项含标题标识 `id`、层级 `level` 和纯文本 `text`。发送 `jump` 和 `id` 可展开并定位。遇到 `HEADING_NOT_FOUND` 重新取目录 |
 | `link`、`image` | 编辑时传 `href` 和可选 `text`，或图片引用 `src` 和可选 `alt`。可以附上 `selectionToken` |
@@ -69,6 +71,6 @@
 {"protocol":1,"instanceId":"example","requestId":6,"type":"command","command":"export","revision":1,"print":true}
 ```
 
-在关闭前，用快照的页面修订请求导出。成功响应包含同一修订的快照及 `images`。每项含 `src`、`start` 和 `end`，按原 Markdown 的 UTF-16 下标升序排列，含开始、不含末尾。引用定义只列一次，内嵌数据、代码和未使用的定义不列出。相对和远程地址也会列出，供宿主提示未附带的图片。替换时从后向前使用区间。宿主始终独立校验附件读取权限。
+在关闭前，用快照的页面修订请求导出。成功响应包含同一修订的快照及 `images`。每项含 `src`、`start` 和 `end`，按原 Markdown 的 UTF-16 下标升序排列，含开始、不含末尾。引用定义只列一次，内嵌数据、代码、跨行的 HTML 图片地址和未使用的定义不列出。相对和远程地址也会列出，供宿主提示未附带的图片。替换时从后向前使用区间。宿主始终独立校验附件读取权限。
 
 可选的布尔值 `print` 默认为假。开启时额外返回离线 `html`，公式使用内嵌字体。打印容器禁用任意导航和文件访问，只将 `https://print.marktext.invalid/image/` 加 `encodeURIComponent(src)` 映射到本稿已授权的图片。失败或无权读取时保留缺图提示。导出异步返回，不能按消息顺序推断对应关系。过期、组词中或渲染失败的结果不得用于分享或打印。
