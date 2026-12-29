@@ -32,6 +32,7 @@ const samples = {
   line: () => '春天的第一场雨。'.repeat(25000),
   list: () => '- 早上好\n'.repeat(10000),
   tasks: () => '- [ ] 早上好\n'.repeat(10000),
+  taskStart: () => '- [ ] 开头\n' + '- [ ] 早上好\n'.repeat(9999),
   quotes: () => '> > > > 早上好\n>\n> 春天\n\n'.repeat(1000),
   table: () => row + '| ------ '.repeat(100) + '|\n' + row.repeat(50),
   math: () => '$a^2+b^2=c^2$ 和 $x=1$\n\n'.repeat(200),
@@ -147,7 +148,8 @@ async function measure({ text, drafts, sample }) {
   report.headings = outline.items.length
   report.total = Math.round(performance.now() - start)
   let saved = await request('snapshot')
-  if (result.count !== 1 || snapshot.markdown !== '新' + markdown
+  const expected = sample === 'taskStart' ? markdown.replace('开头', '新开头') : '新' + markdown
+  if (result.count !== 1 || snapshot.markdown !== expected
     || copy.markdown !== snapshot.markdown || saved.markdown !== snapshot.markdown || outline.items.at(-1)?.text !== '终点'
     || retained.some(draft => draft !== markdown) || busy())
     throw new Error('Incomplete document')
@@ -176,7 +178,8 @@ const browser = await chromium.launch({ args: ['--enable-precise-memory-info'] }
 try {
   for (const sample of names) {
     assert(Object.hasOwn(samples, sample), 'Unknown sample ' + sample)
-    const markdown = '开头\n\n' + samples[sample]().trimEnd() + '\n\n## 终点\n\n结尾🌱\n'
+    const prefix = sample === 'taskStart' ? '' : '开头\n\n'
+    const markdown = prefix + samples[sample]().trimEnd() + '\n\n## 终点\n\n结尾🌱\n'
     const extra = target - Buffer.byteLength(markdown)
     assert(!target || extra >= 0, 'TARGET_BYTES is smaller than ' + sample)
     const text = extra > 2

@@ -50,6 +50,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm -C packages/mobile exec playwright install --with-deps chromium webkit
       - run: pnpm test
+      - name: Check large snapshots, replacements and search before packaging
+        run: pnpm benchmark dist/editor handoff tasks taskStart
       - run: pnpm archive
       - uses: actions/upload-artifact@v7
         with:

@@ -85,6 +85,30 @@ function caretAt(doc: Document, x: number, y: number): { node: Node; offset: num
     return range ? { node: range.startContainer, offset: range.startOffset } : null;
 }
 
+/** Measure the same text after a repaint without changing the native selection. */
+export function captureTextAnchor(root: HTMLElement, x: number, y: number) {
+    const doc = root.ownerDocument;
+    const caret = caretAt(doc, x, y);
+    if (!caret || !root.contains(caret.node))
+        return null;
+    const point = resolveEndpoint(caret.node, caret.offset);
+    const content = point?.block.domNode;
+    if (!point || !content)
+        return null;
+
+    return () => {
+        if (!root.contains(content))
+            return null;
+        // Highlighting may have replaced the text nodes under this content.
+        const { node, offset } = getNodeAndOffset(content, point.offset);
+        const range = doc.createRange();
+        range.setStart(node, getLegalOffset(node, offset));
+        range.collapse(true);
+        const rects = range.getClientRects();
+        return rects[rects.length - 1]?.top ?? null;
+    };
+}
+
 export function lineAtPoint(
     doc: Document,
     x: number,

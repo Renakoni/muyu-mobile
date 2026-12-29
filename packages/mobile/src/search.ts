@@ -1,6 +1,7 @@
 import { matchString, type ISearchOption, type Muya } from '@muyajs/core'
 import { CommandError } from './commands'
 import type { enterSource } from './source'
+import { rememberScroll } from './viewport'
 
 type Source = ReturnType<typeof enterSource>
 const empty = { count: 0, index: -1 }
@@ -15,10 +16,10 @@ function savePosition(editor: Muya, source?: Source) {
     }
   }
   const selection = editor.getSelectionState()
-  const top = window.scrollY
+  const restoreScroll = rememberScroll(editor.domNode)
   return () => {
     editor.setSelection(selection)
-    window.scrollTo(0, top)
+    restoreScroll()
   }
 }
 
