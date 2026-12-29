@@ -1,5 +1,6 @@
 import { getCursorCoords } from '@muyajs/core'
 import { mount, openEditor, type HostPort } from './index'
+import { revealSourceCaret } from './source'
 import sample from '../../../fixtures/roundtrip.md?raw'
 import './page.css'
 
@@ -18,16 +19,23 @@ root.addEventListener('click', event => {
 const viewport = window.visualViewport
 const viewportHeight = () => viewport?.height ?? window.innerHeight
 let previousHeight = viewportHeight()
+let resizeStart = previousHeight
 let navigationCaret: { node: Node | null, offset: number } | undefined
 function revealCaret(beforeResize?: number) {
+  const active = document.activeElement
+  if (root.hasAttribute('data-composing') || !root.contains(active) || (viewport && viewport.scale !== 1)) return
+  if (active instanceof HTMLTextAreaElement && active.parentElement === root) {
+    // Native textarea input already follows typing. Only measure on resize.
+    if (beforeResize && active.selectionStart === active.selectionEnd)
+      revealSourceCaret(active, active.selectionEnd, beforeResize)
+    return
+  }
   const selection = getSelection()
   if (selection && navigationCaret?.node === selection.focusNode && navigationCaret.offset === selection.focusOffset) {
     if (!beforeResize) return
   } else navigationCaret = undefined
   if (!selection?.isCollapsed || !selection.rangeCount || !root.contains(selection.focusNode)
-    || !(document.activeElement instanceof HTMLElement && document.activeElement.isContentEditable)
-    || root.hasAttribute('data-composing')
-    || !root.contains(document.activeElement) || (viewport && viewport.scale !== 1)) return
+    || !(active instanceof HTMLElement && active.isContentEditable)) return
   const rect = getCursorCoords()
   if (!rect?.height) return
   const top = viewport?.offsetTop ?? 0
@@ -74,9 +82,12 @@ for (const type of ['pointerdown', 'focusout', 'beforeinput']) {
 }
 resizeTarget.addEventListener('resize', () => {
   const height = viewportHeight()
-  if (!height) return
+  if (!height || height === previousHeight) return
   if (height < previousHeight || settled) {
-    const before = previousHeight
+    // A keyboard can deliver several sizes before our first animation frame.
+    // Test visibility against the view before the whole resize sequence.
+    if (!settled) resizeStart = previousHeight
+    const before = resizeStart
     cancelReveal()
     frame = requestAnimationFrame(() => revealCaret(before))
     settled = window.setTimeout(() => {

@@ -117,6 +117,35 @@ test('source search reveals wrapped text without taking focus and restores the p
   expect(hit).toEqual({ visible: true, selected: '段尾', focused: false, restored: 150, revision: 0 })
 })
 
+test('source search and the original selection stay visible after a type size change', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 260 })
+  const markdown = '沿河走\n'.repeat(55) + '石桥边\n' + '河岸\n'.repeat(33) + '终点🌱'
+  const host = await open(page, markdown)
+  const result = await host.evaluate(h => {
+    h.command('mode', { mode: 'source' })
+    h.command('blur')
+    const source = document.querySelector('textarea')!
+    const start = source.value.indexOf('石桥')
+    source.setSelectionRange(start, start + 2, 'backward')
+    const css = getComputedStyle(source)
+    const y = () => parseFloat(css.paddingTop) + 56 * parseFloat(css.lineHeight) - source.scrollTop
+    source.scrollTop = y() - 115
+    h.command('search', { query: '终点🌱' })
+    h.command('style', { fontSize: 28, lineHeight: 1.9 })
+    const matchBottom = source.scrollHeight - parseFloat(css.paddingBottom) - source.scrollTop
+    h.command('search', { query: '' })
+    return {
+      matchBottom, restored: y(), selected: source.value.slice(source.selectionStart, source.selectionEnd),
+      direction: source.selectionDirection, focused: document.activeElement === source,
+      revision: h.request('snapshot')!.revision,
+    }
+  })
+  expect(result).toMatchObject({ selected: '石桥', direction: 'backward', focused: false, revision: 0 })
+  expect(result.matchBottom).toBeGreaterThan(50)
+  expect(result.matchBottom).toBeLessThanOrEqual(261)
+  expect(Math.abs(result.restored - 115)).toBeLessThan(27)
+})
+
 test('outline IDs distinguish equal headings, reveal folded children and expire on deletion', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 440 })
   const host = await open(page, '# **春天**\n\n' + '正文\n\n'.repeat(25) + '## 春天\n\n尾段')

@@ -19,14 +19,9 @@ function position(text: string, at: number) {
   return { line: before.split('\n').length - 1, ch: at - before.lastIndexOf('\n') - 1 }
 }
 
-// setSelectionRange alone does not scroll a textarea. Measure the prefix
-// with the same wrapping rules without moving focus away from native search.
-function reveal(node: HTMLTextAreaElement, at: number) {
-  if (!at) {
-    node.scrollTop = 0
-    return
-  }
-  if (node.scrollHeight <= node.clientHeight) return
+// A textarea's selection has no DOM Range. Measure the prefix with identical
+// wrapping without moving focus away from the native keyboard or search.
+function lineBottom(node: HTMLTextAreaElement, at: number) {
   const probe = node.cloneNode(false) as HTMLTextAreaElement
   Object.assign(probe.style, {
     position: 'fixed', visibility: 'hidden', overflow: 'hidden',
@@ -36,10 +31,39 @@ function reveal(node: HTMLTextAreaElement, at: number) {
   node.after(probe)
   const bottom = probe.scrollHeight
   probe.remove()
+  return bottom
+}
+
+export function revealSourceCaret(node: HTMLTextAreaElement, at: number, beforeResize?: number) {
+  if (!at) {
+    if (!beforeResize) node.scrollTop = 0
+    return
+  }
+  const height = Math.min(node.clientHeight, window.visualViewport?.height ?? node.clientHeight)
+  if (node.scrollHeight <= height) return
+  const bottom = lineBottom(node, at)
   const line = parseFloat(getComputedStyle(node).lineHeight)
-  const margin = Math.min(line, node.clientHeight / 4)
-  if (bottom - line < node.scrollTop || bottom > node.scrollTop + node.clientHeight - margin)
-    node.scrollTop = bottom - (node.clientHeight + line) / 2
+  const y = bottom - node.scrollTop
+  if (beforeResize && (y <= 0 || y - line >= beforeResize)) return
+  if (y < line || y > height - Math.min(line, height / 4))
+    node.scrollTop = bottom - (height + line) / 2
+}
+
+function rememberSourceScroll(node: HTMLTextAreaElement) {
+  const { scrollTop, clientHeight, scrollHeight } = node
+  const at = node.selectionDirection === 'backward' ? node.selectionStart : node.selectionEnd
+  const y = at ? lineBottom(node, at) - scrollTop : 0
+  const visible = y > 0 && y - parseFloat(getComputedStyle(node).lineHeight) < clientHeight
+  return () => {
+    if (scrollHeight === node.scrollHeight && clientHeight === node.clientHeight) node.scrollTop = scrollTop
+    else if (visible) {
+      const line = parseFloat(getComputedStyle(node).lineHeight)
+      node.scrollTop = lineBottom(node, at) - Math.min(node.clientHeight, Math.max(line, y))
+    } else {
+      // The reader scrolled away from the selection. Keep their progress.
+      node.scrollTop = scrollTop / Math.max(1, scrollHeight - clientHeight) * (node.scrollHeight - node.clientHeight)
+    }
+  }
 }
 
 export function enterSource(editor: Muya, markdown: string, publish: () => void) {
@@ -57,9 +81,14 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
   const anchor = offset(initial, caret?.anchor ?? null)
   const focus = offset(initial, caret?.focus ?? null)
   const style = () => {
+    const fontSize = editor.options.fontSize + 'px'
+    const lineHeight = String(editor.options.lineHeight)
+    if (node.lang === editor.domNode.lang && node.style.fontSize === fontSize && node.style.lineHeight === lineHeight) return
+    const restore = node.isConnected ? rememberSourceScroll(node) : undefined
     node.lang = editor.domNode.lang
-    node.style.fontSize = editor.options.fontSize + 'px'
-    node.style.lineHeight = String(editor.options.lineHeight)
+    node.style.fontSize = fontSize
+    node.style.lineHeight = lineHeight
+    restore?.()
   }
   style()
   editor.blur(true)
@@ -69,7 +98,7 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
   document.addEventListener('selectionchange', publish)
   node.focus({ preventScroll: true })
   node.setSelectionRange(Math.min(anchor, focus), Math.max(anchor, focus), anchor > focus ? 'backward' : 'forward')
-  reveal(node, focus)
+  revealSourceCaret(node, focus)
 
   function remove() {
     document.removeEventListener('selectionchange', publish)
@@ -84,9 +113,17 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
     style,
     remove,
     selection: () => [node.selectionStart, node.selectionEnd, node.selectionDirection],
+    savePosition() {
+      const { selectionStart, selectionEnd, selectionDirection } = node
+      const restore = rememberSourceScroll(node)
+      return () => {
+        node.setSelectionRange(selectionStart, selectionEnd, selectionDirection)
+        restore()
+      }
+    },
     selectMatch(start: number, end: number) {
       node.setSelectionRange(start, end)
-      reveal(node, end)
+      revealSourceCaret(node, end)
     },
     toolbar: () => ({
       focused: document.activeElement === node,
