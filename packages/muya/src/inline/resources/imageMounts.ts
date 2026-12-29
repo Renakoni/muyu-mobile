@@ -1,3 +1,4 @@
+import type { Nullable } from '../../types';
 import type { ILoadedImage } from './images';
 import { getUniqueId } from '../../utils';
 
@@ -13,7 +14,7 @@ export class ImageMounts {
     private _pruneScheduled = false;
     private _disposed = false;
 
-    constructor(private _root: HTMLElement, private _staged?: () => HTMLElement | null | undefined) {}
+    constructor(private _root: HTMLElement, private _staged?: () => Nullable<HTMLElement>) {}
 
     get size(): number {
         return this._bindings.size;
