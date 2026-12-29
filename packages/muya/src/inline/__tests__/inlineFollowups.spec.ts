@@ -72,7 +72,11 @@ describe('bare autolink recognition (#5996)', () => {
             + 'user@chat prefixedhttps://f.test';
         const tokens = parse(source);
         expect(tokens.filter(t => t.type === 'auto_link_extension').map(t => t.raw)).toEqual([
-            'https://a.test/指南', 'https://b.test', 'https://c.test/wiki/A_(B)', 'https://d.test/y', 'www.e.test/path',
+            'https://a.test/指南',
+            'https://b.test',
+            'https://c.test/wiki/A_(B)',
+            'https://d.test/y',
+            'www.e.test/path',
         ]);
         expect(generator(tokens)).toBe(source);
     });

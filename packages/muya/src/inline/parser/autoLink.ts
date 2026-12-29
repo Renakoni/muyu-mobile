@@ -1,7 +1,7 @@
 import { matchAt } from './matchAt';
 
 const AUTO_LINK_BOUNDARY = /[\s*_~(，。！？：；、（）【】《》“”‘’]/;
-const AUTO_LINK_SEPARATOR = /[，。！？：；、（）【】《》“”‘’]|(?<=\))\((?=(?:https?:\/\/|www\.))/i;
+const AUTO_LINK_SEPARATOR = /[，。！？：；、（）【】《》“”‘’]|(?<=\))\((?=https?:\/\/|www\.)/i;
 
 // GFM §6.9 (https://github.github.com/gfm/#autolinks-extension-): trim a
 // www/url autolink's extent to drop characters that are not part of the link.

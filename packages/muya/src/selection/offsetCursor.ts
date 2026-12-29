@@ -87,8 +87,9 @@ export function resolveSentinelCursor(state: TState[]): ITextSelectionState | nu
         for (const [i, node] of nodes.entries()) {
             if (anchor && focus)
                 return;
-            if ('children' in node)
+            if ('children' in node) {
                 walk(node.children, [...prefix, i, 'children']);
+            }
             else {
                 visit(node.text, [...prefix, i, 'text']);
                 if (node.name === 'code-block')
