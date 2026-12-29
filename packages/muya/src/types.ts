@@ -59,6 +59,8 @@ export interface IMuyaOptions {
     };
     json?: TState[];
     markdown?: string;
+    /** Keep exact imported Markdown until edited, including at undo and redo boundaries. */
+    preserveSource?: boolean;
     /**
      * Resolve the OS clipboard to a local file path on paste.
      *

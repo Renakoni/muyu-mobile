@@ -433,8 +433,9 @@ export class Muya {
         this.flush();
         const { jsonState } = this.editor;
         const op = jsonState.buildReplaceOp(content);
+        const markdown = this.options.preserveSource && typeof content === 'string' ? content : undefined;
 
-        if (op === null)
+        if (op === null && (markdown === undefined || markdown === this.getMarkdown()))
             return false;
 
         const selection = this.editor.selection.getSelectionState();
@@ -443,6 +444,7 @@ export class Muya {
             this.editor.rebuildContents(op, this.isReadOnly ? null : selection, ChangeSource.Api, {
                 history: 'separate',
                 recordSelection: boundarySelection,
+                markdown,
             });
         });
         this._refreshReadingPresentation();

@@ -1,10 +1,10 @@
 import { type Muya, SelectionType } from '@muyajs/core'
 import { documentImage, externalLink } from './media'
 
-const formats = ['strong', 'em', 'del', 'inline_code', 'inline_math', 'mark', 'clear']
+const formats = ['strong', 'em', 'u', 'del', 'mark', 'sup', 'sub', 'inline_code', 'inline_math', 'clear']
 const blocks = [
   'paragraph', 'heading 1', 'heading 2', 'heading 3', 'heading 4', 'heading 5', 'heading 6',
-  'ul-bullet', 'ol-order', 'ul-task', 'blockquote', 'pre', 'mathblock', 'hr',
+  'ul-bullet', 'ol-order', 'ul-task', 'blockquote', 'pre', 'mathblock', 'html', 'front-matter', 'hr',
   'upgrade heading', 'degrade heading', 'loose-list-item', 'reset-to-paragraph',
 ]
 
@@ -32,10 +32,14 @@ export function selectionInfo(editor: Muya) {
   const inTable = selected?.kind === SelectionType.TABLE || ancestors.some(a => a.blockName === 'table')
   let block = inTable ? 'table' : 'paragraph'
   if (container?.listType) block = container.listType === 'order' ? 'ol-order' : 'ul-' + container.listType
+  else if (container?.blockName === 'math-block') block = 'mathblock'
+  else if (container?.blockName === 'html-block') block = 'html'
+  else if (container?.blockName === 'frontmatter') block = 'front-matter'
   else if (container) block = container.type.replace(/^h([1-6])$/, 'heading $1')
   return {
     selection: text?.isCollapsed ? 'caret' : selected?.kind ?? 'none',
-    activeFormats: text?.formats.map(f => f.type).filter(type => formats.includes(type)) ?? [],
+    activeFormats: text?.formats.map(f => f.type === 'html_tag' ? f.tag : f.type)
+      .filter(type => formats.includes(type)) ?? [],
     href: text?.href && externalLink(text.href) ? text.href : undefined,
     inTable,
     block,

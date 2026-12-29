@@ -36,6 +36,10 @@ class JSONState {
 
     private _state: TState[] = [];
 
+    // Immutable roots let History recover the spelling before an edit without
+    // serializing a second copy of the document on each keystroke.
+    private _sources = new WeakMap<readonly TState[], string>();
+
     private _revision = 0;
 
     constructor(private _muya: Muya, stateOrMarkdown: TState[] | string) {
@@ -52,10 +56,13 @@ class JSONState {
     }
 
     /** Apply a complete operation exactly as supplied, without editing rules or events. */
-    apply(op: JSONOp) {
-        if (op === null)
+    apply(op: JSONOp, markdown?: string) {
+        if (op === null && markdown === undefined)
             return;
-        this._state = asState(this.preview(op));
+        if (op !== null)
+            this._state = asState(this.preview(op));
+        if (markdown !== undefined)
+            this._sources.set(this._state, markdown);
         this._revision += 1;
     }
 
@@ -73,9 +80,13 @@ class JSONState {
 
     private _setMarkdown(markdown: string) {
         this._state = this.markdownToState(markdown);
+        if (this._muya.options.preserveSource)
+            this._sources.set(this._state, markdown);
     }
 
     markdownToState(markdown: string): TState[] {
+        if (this._muya.options.preserveSource)
+            markdown = markdown.replace(/\r\n?/g, '\n');
         return new MarkdownToState(this._muya.options).generate(markdown);
     }
 
@@ -132,8 +143,12 @@ class JSONState {
         return deepClone(this._state);
     }
 
+    sourceOf(state: readonly TState[] = this._state) {
+        return this._sources.get(state);
+    }
+
     getMarkdown() {
-        return this.getMarkdownFromState(this.getState());
+        return this.sourceOf() ?? this.getMarkdownFromState(this.getState());
     }
 
     getTOC() {

@@ -1,4 +1,4 @@
-import type { JSONOpList } from 'ot-json1';
+import type { JSONOp, JSONOpList } from 'ot-json1';
 import type { Muya } from '../muya';
 import type { TSelectionState } from '../selection/types';
 import type { IJSONChangePayload } from '../state/changePayload';
@@ -18,7 +18,9 @@ interface IOptions {
 }
 
 interface IOperation {
-    operation: JSONOpList;
+    // A source-only replacement (e.g. an extra blank line) has no tree diff.
+    operation: JSONOp;
+    markdown?: string;
     selection: Nullable<TSelectionState>;
     // Whole-document operations require a full tree rebuild; the incremental walker cannot apply them safely.
     rebuild?: boolean;
@@ -29,17 +31,8 @@ interface IStack {
     redo: IOperation[];
 }
 
-interface ISerializableOperation {
-    operation: JSONOpList;
-    selection: Nullable<TSelectionState>;
-    rebuild?: boolean;
-}
-
 export interface ISerializedHistory {
-    stack: {
-        undo: ISerializableOperation[];
-        redo: ISerializableOperation[];
-    };
+    stack: IStack;
     lastRecorded: number;
 }
 
@@ -124,20 +117,21 @@ class History {
         if (this._stack[source].length === 0)
             return;
 
-        const { operation, selection, rebuild } = this._stack[source].pop()!;
-        const inverseOperation = json1.type.invertWithDoc(
-            operation,
-            asDoc(this._muya.editor.jsonState.getState()),
-        );
+        const { operation, selection, rebuild, markdown } = this._stack[source].pop()!;
+        const { jsonState } = this._muya.editor;
+        const inverseOperation = operation === null
+            ? null
+            : json1.type.invertWithDoc(operation, asDoc(jsonState.getState()));
 
         this._stack[dest].push({
-            operation: inverseOperation as JSONOpList,
+            operation: inverseOperation,
+            markdown: jsonState.sourceOf(),
             selection: this._selection.getSelectionState(),
             rebuild,
         });
 
         this._lastRecorded = 0;
-        this._muya.editor.replayContents(operation, selection, rebuild);
+        this._muya.editor.replayContents(operation, selection, rebuild, markdown);
 
         this._lastSelection = this._selection.getSelectionState();
     }
@@ -173,13 +167,15 @@ class History {
         this._lastSelection = null;
     }
 
-    private _copyOperation({ operation, selection, rebuild }: IOperation): IOperation {
+    private _copyOperation({ operation, selection, rebuild, markdown }: IOperation): IOperation {
         const copy: IOperation = {
             operation: deepClone(operation),
             selection: copySelectionState(selection ?? null),
         };
         if (rebuild)
             copy.rebuild = true;
+        if (markdown !== undefined)
+            copy.markdown = markdown;
         return copy;
     }
 
@@ -218,15 +214,16 @@ class History {
         this._lastSelection = this._selection.getSelectionState();
         this._stack.redo = [];
         let undoOperation = json1.type.invertWithDoc(op, asDoc(doc));
+        let markdown = this._muya.editor.jsonState.sourceOf(doc);
 
         const timestamp = Date.now();
         const { undo } = this._stack;
         const continuesCut = this._compositionCut === undo[undo.length - 1];
         if (undo.length > 0 && (continuesCut || this._lastRecorded + this._options.delay > timestamp)) {
-            const { operation: lastOperation, selection: lastSelection }
-                = undo.pop()!;
-            selection = lastSelection;
-            undoOperation = json1.type.compose(undoOperation, lastOperation);
+            const last = undo.pop()!;
+            selection = last.selection;
+            markdown = last.markdown;
+            undoOperation = json1.type.compose(undoOperation, last.operation);
         }
         else {
             this._lastRecorded = timestamp;
@@ -235,7 +232,7 @@ class History {
         if (!undoOperation || undoOperation.length === 0)
             return;
 
-        this._stack.undo.push({ operation: undoOperation, selection });
+        this._stack.undo.push({ operation: undoOperation, selection, markdown });
 
         if (this._stack.undo.length > this._options.maxStack)
             this._stack.undo.shift();
@@ -243,17 +240,15 @@ class History {
 
     // Record a whole-document replacement as a standalone undo step and clear redo.
     // The caller must apply the forward operation separately; later edits start a new group.
-    recordRebuild(op: JSONOpList, prevDoc: readonly TState[], selection: Nullable<TSelectionState>) {
-        if (op.length === 0)
+    recordRebuild(op: JSONOp, prevDoc: readonly TState[], selection: Nullable<TSelectionState>) {
+        const { jsonState } = this._muya.editor;
+        const undoOperation = op === null ? null : json1.type.invertWithDoc(op, asDoc(prevDoc));
+        if (op !== null && !undoOperation?.length)
             return;
 
-        const undoOperation = json1.type.invertWithDoc(op, asDoc(prevDoc));
-
-        if (!undoOperation || undoOperation.length === 0)
-            return;
-
+        const markdown = op === null ? jsonState.getMarkdown() : jsonState.sourceOf(prevDoc);
         this._stack.redo = [];
-        this._stack.undo.push({ operation: undoOperation, selection, rebuild: true });
+        this._stack.undo.push({ operation: undoOperation, markdown, selection, rebuild: true });
         this._lastRecorded = 0;
 
         if (this._stack.undo.length > this._options.maxStack)
@@ -291,15 +286,15 @@ function transformStack(stack: IOperation[], operation: JSONOpList) {
 
     for (let i = stack.length - 1; i >= 0; i -= 1) {
         const { operation: oldOperation } = stack[i];
-        stack[i] = Object.assign(stack[i], {
-            operation: json1.type.transform(oldOperation, remoteOperation, 'left'),
-        });
+        // The previous source no longer describes the transformed document.
+        delete stack[i].markdown;
+        stack[i].operation = json1.type.transform(oldOperation, remoteOperation, 'left') ?? null;
         remoteOperation = json1.type.transform(
             remoteOperation,
             oldOperation,
             'right',
         )!;
-        if (stack[i].operation.length === 0)
+        if (!stack[i].operation?.length)
             stack.splice(i, 1);
     }
 }

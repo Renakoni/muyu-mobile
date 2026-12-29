@@ -112,6 +112,37 @@ test('source edits form one undo boundary and the next surface keeps the sampled
   await expect(page.locator('blockquote')).toContainText('窗外🌱')
 })
 
+test('undo and redo preserve the exact input and source revision even when the blocks are identical', async ({ page }) => {
+  const original = '春天\r\n\r\n|甲|乙|\r\n|-|-|\r\n|春|夏|'
+  const host = await open(page, original)
+  const source = page.locator('textarea')
+  await host.evaluate(h => h.command('mode', { mode: 'source' }))
+  const spaced = original.replaceAll('\r\n', '\n').replace('春天\n', '春天\n\n')
+  await source.fill(spaced)
+  const afterSpacing = await host.evaluate(h => {
+    h.command('mode', { mode: 'edit' })
+    return h.command('state')
+  })
+  expect(afterSpacing).toMatchObject({ canUndo: true })
+  await host.evaluate(h => h.command('mode', { mode: 'source' }))
+  const edited = spaced.replace('春天', '# 春天🌱')
+  await source.fill(edited)
+  const result = await host.evaluate(h => {
+    h.command('mode', { mode: 'edit' })
+    const steps = [h.request('snapshot')]
+    for (const command of ['undo', 'undo', 'redo', 'redo']) {
+      h.command(command)
+      steps.push(h.request('snapshot'))
+    }
+    return steps
+  })
+  expect(result.map(r => r?.markdown)).toEqual([edited, spaced, original, spaced, edited])
+  expect(new Set(result.map(r => r?.revision)).size).toBe(result.length)
+  await expect(page.locator('h1')).toContainText('春天🌱')
+  await host.evaluate(h => h.command('mode', { mode: 'source' }))
+  await expect(source).toHaveValue(edited)
+})
+
 test('source composition blocks handoff and detached input cannot edit a later document', async ({ page }) => {
   const host = await open(page, '守')
   await host.evaluate(h => h.command('mode', { mode: 'source' }))

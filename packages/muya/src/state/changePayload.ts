@@ -6,6 +6,7 @@ import { deepClone } from '../utils';
 
 export interface IJSONChangePayload {
     op: JSONOp;
+    sourceOnly?: boolean;
     source: ChangeSource;
     prevDoc: TState[];
     doc: TState[];
@@ -24,11 +25,13 @@ export function createChangePayload(
     after: readonly TState[],
     recordHistory = true,
     recordSelection?: TSelectionState | null,
+    sourceOnly = false,
 ): IJSONChangePayload {
     let prevDoc: TState[] | undefined;
     let doc: TState[] | undefined;
     const payload = {
         op,
+        sourceOnly,
         source,
         get prevDoc() {
             return prevDoc ??= deepClone(before) as TState[];

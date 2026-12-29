@@ -28,7 +28,9 @@
 
 仅接受同一实例、修订未过期、含完整字符串且 `pendingComposition: false` 的快照。组词期间收到 `COMPOSITION_PENDING` 或未完成的快照时，等 `changed` 报告组词结束后重新取稿。写回完成只确认对应修订。用已接收的修订关闭，遇到 `STALE_REVISION` 留在原实例重新取稿。超时、渲染失败或 `EDITOR_ERROR` 保留最近的成功副本。关闭完成才能重挂并用新实例打开下一份文稿。
 
-从离线包 0.2.0 起，修订 0 的快照逐字保留传入的字符串，包括空串、原始表格和行尾。富文本实际提交后按 Muya 序列化规则输出。只切换焦点、选区或样式不改变修订。相同修订重复取稿复用同一份文本，`close` 只接受已成功回复且已结束组词的快照修订。
+修订 0 的快照逐字保留传入的字符串，包括空串、原始表格和行尾。富文本实际提交后按 Muya 序列化规则输出。撤销或重做到打开或源码交接时的版本，恢复当时的精确原文，修订继续递增。外接键盘可用 Ctrl 或 ⌘ 配合 Z 撤销、Shift+Z 重做，也支持 Ctrl+Y。源码模式保留文本框自身的历史。
+
+只切换焦点、选区或样式不改变修订。相同修订重复取稿复用同一份文本，`close` 只接受已成功回复且已结束组词的快照修订。
 
 `open` 成功时正文已全部解析，首屏可编辑，后文可能仍在分批显示。这时可立即取快照、导出和读取完整目录。宿主无需等待滚动到底部，也无需读取页面 DOM。全选覆盖文末，跳转按标题标识定位，重名标题的标识各自独立。
 
@@ -47,7 +49,7 @@
 | `state` | 返回工具栏状态。页面还会在聚焦、选区或文稿变化后推送 `type:"state"`，不含正文 |
 | `style` | 可选 `locale`、`fontSize`（正数，已含系统缩放的 CSS 像素）、`lineHeight`（倍数 ≥ 1）、`dark`（布尔）、`background`、`foreground`、`accent`（`#RRGGBB`）。可在组词中更新，不重建文稿 |
 | `focus`、`blur`、`selectAll` | 恢复或释放键盘焦点，或选取全文 |
-| `mode` | `mode` 取 `edit`、`read` 或 `source`。阅读时拒绝写入并返回 `READ_ONLY`。源码输入立即计入修订，交回后模型变更记作一次撤销，文本未动时恢复原选区 |
+| `mode` | `mode` 取 `edit`、`read` 或 `source`。阅读时拒绝写入并返回 `READ_ONLY`。源码输入立即计入修订，交回后全部文字变化记作一次撤销，包括只调整空行。文本未动时恢复原选区 |
 | `search` | 字符串 `query`，布尔值 `caseSensitive`、`wholeWord` 默认关闭。源码模式按实际换行滚动至命中，保留宿主搜索框焦点。空查询退出，期间未修改时恢复原选区 |
 | `find`、`replace` | `direction` 为 `next` 或 `previous`。替换传 `replacement` 和可选布尔值 `all`。三种搜索命令都返回 `count` 与从零开始的 `index`，无结果时为 -1 |
 | `outline`、`jump` | 阅读或编辑时取 `items`，每项含标题标识 `id`、层级 `level` 和纯文本 `text`。发送 `jump` 和 `id` 可展开并定位。遇到 `HEADING_NOT_FOUND` 重新取目录 |
@@ -55,8 +57,8 @@
 | `reloadImages`、`export` | 重新读取图片，或按当前 `revision` 导出。见[图片与导出](#图片与导出) |
 | `undo`、`redo` | 在当前文稿历史中移动 |
 | `insertText`、`softBreak` | 用字符串 `text` 替换选区，或按 Shift+Enter 规则换行 |
-| `format` | `format` 取 `strong`、`em`、`del`、`inline_code`、`inline_math`、`mark` 或 `clear` |
-| `paragraph` | `block` 取 `paragraph`、`heading 1` 至 `heading 6`、`upgrade heading`、`degrade heading`、`blockquote`、`pre`、`hr`、`mathblock`、`ul-bullet`、`ol-order`、`ul-task`、`loose-list-item` 或 `reset-to-paragraph` |
+| `format` | `format` 取 `strong`、`em`、`u`、`del`、`sup`、`sub`、`inline_code`、`inline_math`、`mark` 或 `clear` |
+| `paragraph` | `block` 取 `paragraph`、`heading 1` 至 `heading 6`、`upgrade heading`、`degrade heading`、`blockquote`、`pre`、`hr`、`mathblock`、`html`、`front-matter`、`ul-bullet`、`ol-order`、`ul-task`、`loose-list-item` 或 `reset-to-paragraph`。HTML 块仅编辑源码，文首元数据最多插入一次 |
 | `table` | `action:"create"` 带整数 `rows`（含表头，至少 2 行）和 `columns`（至少 1 列）。已有表格支持 `rowAbove`、`rowBelow`、`columnLeft`、`columnRight`、`deleteRow`、`deleteColumn`、`deleteTable`、`alignLeft`、`alignCenter`、`alignRight`、`alignNone` |
 
 工具栏状态含 `revision`、`pendingComposition`、`mode`、`focused`、`canUndo`、`canRedo`、`block`、`inTable`、`activeFormats`、`selection`（`none`、`caret`、`text`、`image` 或 `table`）及整数 `selectionToken`。打开异步面板前取一次 `state`，返回时仅在相同实例下将原令牌附在插入命令上。选区或修订已变时返回 `STALE_SELECTION`，让用户重新选择。
