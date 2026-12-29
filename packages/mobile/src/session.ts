@@ -41,7 +41,8 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   const started = performance.now()
   const editor = new Muya(target, {
     locale,
-    markdown: markdown.replace(/\r\n?/g, '\n'),
+    markdown,
+    preserveSource: true,
     resolveImageSrc: images.resolve,
     disableHtml: true,
     footnote: true,
@@ -117,14 +118,26 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
   editor.on('focus', publish)
   editor.on('blur', publish)
   publish()
+  // Model edits do not populate the browser's redo stack. After an intercepted
+  // undo the WebView may send only keydown, with no historyRedo beforeinput.
+  const historyKey = (event: KeyboardEvent) => {
+    if (event.target !== editor.domNode || event.defaultPrevented || editor.isReadOnly || source
+      || event.isComposing || pendingComposition || event.altKey || event.ctrlKey === event.metaKey) return
+    const key = event.key.toLowerCase()
+    if (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey)) return
+    event.preventDefault()
+    if (key === 'y' || event.shiftKey) editor.redo()
+    else editor.undo()
+  }
+  editor.domNode.addEventListener('keydown', historyKey)
   const notify = () => {
     publish()
     // Let the current DOM event and Muya transaction finish before calling the host.
     queueMicrotask(() => { if (!disposed) changed(state()) })
   }
-  editor.on('json-change', ({ op }) => {
+  editor.on('json-change', ({ op, sourceOnly }) => {
     // Returning from source reflects changes already counted by its input events.
-    if (!source && op !== null) {
+    if (!source && (op !== null || sourceOnly)) {
       cachedMarkdown = undefined
       revision++
       notify()
@@ -250,6 +263,7 @@ export function openEditor(root: HTMLElement, markdown: string, changed: (state:
     destroy() {
       if (disposed) return
       disposed = true
+      editor.domNode.removeEventListener('keydown', historyKey)
       root.removeEventListener('input', sourceInput)
       root.removeEventListener('beforeinput', composition, true)
       root.removeEventListener('compositionstart', composition, true)

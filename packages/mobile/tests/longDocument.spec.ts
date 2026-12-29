@@ -42,7 +42,8 @@ test('a prefix insertion shifts a pending outline target without forcing the res
   const host = await connect(page)
   const result = await host.evaluate(h => {
     const section = '正文\n\n'.repeat(300) + '同名章节\n====\n\n'
-    h.request('open', { markdown: section.repeat(2) + '尾段' })
+    const original = section.repeat(2) + '尾段'
+    h.request('open', { markdown: original })
     const outline = () => h.command('outline')?.items as { id: string }[]
     const [first, last] = outline()
     h.command('table', { action: 'create', rows: 2, columns: 2 })
@@ -50,13 +51,13 @@ test('a prefix insertion shifts a pending outline target without forcing the res
     const visible = document.querySelectorAll('h1').length
     const pending = outline()[1].id
     h.command('undo')
-    return { first, last, jump, visible, pending, snapshot: h.request('snapshot'), section }
+    return { first, last, jump, visible, pending, snapshot: h.request('snapshot'), original }
   })
   expect(result.jump).toMatchObject({ type: 'result' })
   expect(result.visible).toBe(1)
   expect(result.pending).toBe(result.last.id)
   expect(result.first.id).not.toBe(result.last.id)
-  expect(result.snapshot).toMatchObject({ revision: 2, markdown: result.section.repeat(2) + '尾段\n' })
+  expect(result.snapshot).toMatchObject({ revision: 2, markdown: result.original })
   await expect(page.locator('h1')).toHaveCount(2)
 })
 

@@ -21,6 +21,22 @@ test('untouched text is handed off verbatim, and close needs a settled snapshot'
   })).toMatchObject({ markdown: '', revision: 0 })
 })
 
+test('hardware undo and redo use the same history as the toolbar, including the imported spelling', async ({ page }) => {
+  const markdown = '开头\r\n\r\n\r\n|甲|乙|\r\n|-|-|\r\n|春|夏|'
+  const host = await open(page, markdown)
+  await host.evaluate(h => h.command('focus'))
+  await page.keyboard.type('abc')
+  const typed = await host.evaluate(h => h.request('snapshot'))
+  expect(typed?.markdown).toContain('abc开头')
+  await page.keyboard.press('Control+z')
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown })
+  await page.keyboard.press('Control+Shift+z')
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: typed!.markdown })
+  await host.evaluate(h => h.command('undo'))
+  await page.keyboard.press('Control+y')
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: typed!.markdown })
+})
+
 function readCaret(page: Page) {
   return page.evaluate(() => {
     const selection = getSelection()!
@@ -137,16 +153,17 @@ test('recover committed edits without accepting stale closes or old messages', a
   await page.goto(origin + '/index.html')
   const first = await connect(page)
   const id = await first.evaluate(h => h.instanceId)
-  await first.evaluate(h => {
-    h.request('open', { markdown: '春天🌱' })
+  const original = '春天🌱'
+  await first.evaluate((h, markdown) => {
+    h.request('open', { markdown })
     h.request('command', { command: 'focus' })
-  })
+  }, original)
   await page.keyboard.press('End')
   await page.keyboard.insertText('你好')
   const edited = await first.evaluate(h => h.request('snapshot'))
   expect(edited).toMatchObject({ markdown: '春天🌱你好\n', pendingComposition: false })
   await first.evaluate(h => h.request('command', { command: 'undo' }))
-  expect(await first.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '春天🌱\n' })
+  expect(await first.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: original, pendingComposition: false })
   await first.evaluate(h => h.request('command', { command: 'redo' }))
   const stale = await first.evaluate((h, revision) => h.request('close', { revision }), edited!.revision)
   expect(stale).toMatchObject({ code: 'STALE_REVISION' })
