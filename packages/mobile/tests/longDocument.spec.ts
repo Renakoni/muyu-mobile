@@ -145,6 +145,36 @@ test('select all during loading covers the full document and undo restores its t
   await expect(page.locator('h2')).toHaveCount(1)
 })
 
+test('source edits and history keep the first paragraph editable while the tail is loading', async ({ page }) => {
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  const result = await host.evaluate(async (h, markdown) => {
+    h.request('open', { markdown })
+    h.command('focus')
+    h.command('mode', { mode: 'source' })
+    h.command('insertText', { text: '新' })
+    const sample = () => ({ markdown: h.request('snapshot')?.markdown, tail: !!document.querySelector('h2') })
+    h.command('mode', { mode: 'edit' })
+    const edit = sample()
+    h.command('undo')
+    const undo = sample()
+    h.command('redo')
+    const redo = sample()
+    h.command('insertText', { text: '春' })
+    const snapshot = h.request('snapshot')
+    const match = await h.commandAsync('search', { query: '最后一行' })
+    return { steps: [edit, undo, redo], snapshot, match }
+  }, markdown)
+  expect(result.steps).toEqual([
+    { markdown: '新' + markdown, tail: false },
+    { markdown, tail: false },
+    { markdown: '新' + markdown, tail: false },
+  ])
+  expect(result.snapshot).toMatchObject({ markdown: '新春' + markdown, revision: 4 })
+  expect(result.match).toMatchObject({ count: 1 })
+  await expect(page.locator('h2')).toHaveCount(1)
+})
+
 test('leaving source mode with new text cancels the old document’s scheduled blocks', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)
