@@ -53,6 +53,8 @@ jobs:
       - name: Check large snapshots, replacements and search before packaging
         run: pnpm benchmark dist/editor handoff tasks taskStart
       - run: pnpm archive
+      - name: Check the ZIP, checksum and host package constraints
+        run: python -B -m unittest discover -s packages/mobile/tests -p test_archive.py -v
       - uses: actions/upload-artifact@v7
         with:
           name: muyu-editor-${{ github.sha }}
