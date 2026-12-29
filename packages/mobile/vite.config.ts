@@ -7,5 +7,6 @@ export default defineConfig({
     outDir: '../../dist/editor',
     emptyOutDir: true,
     target: 'es2020',
+    license: { fileName: 'licenses/dependencies.json' },
   },
 })
