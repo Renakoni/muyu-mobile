@@ -56,6 +56,7 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
   const anchor = offset(initial, caret?.anchor ?? null)
   const focus = offset(initial, caret?.focus ?? null)
   const style = () => {
+    node.lang = editor.domNode.lang
     node.style.fontSize = editor.options.fontSize + 'px'
     node.style.lineHeight = String(editor.options.lineHeight)
   }
