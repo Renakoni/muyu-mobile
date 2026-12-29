@@ -130,7 +130,7 @@ class Code extends Parent {
                 return;
             }
             void writer(codeContent.text).catch(() => false).then((ok) => {
-                showCopyFeedback(button, ok, this.muya.i18n.t('Copy content'), this.muya.i18n);
+                showCopyFeedback(button, ok, 'Copy content', this.muya.i18n);
             });
         };
 

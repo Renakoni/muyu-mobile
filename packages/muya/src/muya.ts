@@ -24,6 +24,7 @@ import {
     URL_REG,
 } from './config/index';
 import { Editor } from './editor/index';
+import { refreshLocale } from './editor/locale';
 import { attachReadingEvents, prepareReadingLinks } from './editor/readOnly';
 import EventCenter from './event/index';
 import I18n from './i18n/index';
@@ -277,9 +278,13 @@ export class Muya {
     locale(object: ILocale) {
         if (this.editor.scrollPage)
             this._prepareDocumentRebuild();
+        const previousDiagramLabel = this.i18n.t('Diagram');
+        this.options.locale = object;
         this.i18n.locale(object);
-        if (this.editor.scrollPage)
-            this._forceRender();
+        if (this.editor.scrollPage) {
+            this.domNode.setAttribute('aria-label', this.i18n.t(this.isReadOnly ? 'Read-only document' : 'Document'));
+            refreshLocale(this.domNode, this.i18n, previousDiagramLabel);
+        }
     }
 
     on<K extends string>(event: K, listener: TEventListener<K>) {

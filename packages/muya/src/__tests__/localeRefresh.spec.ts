@@ -4,12 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { en, zhCN } from '../locales';
 import { Muya } from '../muya';
 
-// PARITY (Phase G — G8): switching the UI language mid-session must refresh the
-// inline placeholder hints (quick-insert "Type / to insert…", code-block
-// language, math, front matter). Those hints are DOM attributes baked once in
-// each block's constructor, so `Muya.locale()` re-renders the block tree to
-// re-apply them. Legacy muyajs achieved this via CSS custom properties;
-// `@muyajs/core` did nothing until this fix.
+// Initial hints are set when a block is created. Switching languages during
+// editing must refresh them without replacing the node held by the IME.
 
 const bootedHosts: HTMLElement[] = [];
 let originalVersion: string | undefined;
@@ -53,11 +49,8 @@ describe('muya.locale() refreshes rendered hints (Phase G — G8)', () => {
 
         muya.locale(zhCN);
 
-        // The block was re-rendered, so query the fresh DOM node.
-        const after = muya.editor.scrollPage!
-            .firstContentInDescendant()!
-            .domNode!
-            .getAttribute('empty-hint');
+        expect(muya.editor.scrollPage!.firstContentInDescendant()).toBe(para);
+        const after = para.domNode!.getAttribute('empty-hint');
         expect(after).toBe(zhCN.resource['Type / to insert...']);
         expect(after).not.toBe(before);
     });
@@ -111,7 +104,7 @@ describe('muya.locale() refreshes rendered hints (Phase G — G8)', () => {
         expect(sel!.anchor.block.text).toBe('hello world');
     });
 
-    it('is a no-op-safe re-render when the tree is not yet mounted', () => {
+    it('accepts a locale when the tree is not yet mounted', () => {
         const host = document.createElement('div');
         document.body.appendChild(host);
         const muya = new Muya(host, {
