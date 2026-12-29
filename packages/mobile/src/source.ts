@@ -43,7 +43,6 @@ function reveal(node: HTMLTextAreaElement, at: number) {
 
 export function enterSource(editor: Muya, markdown: string, publish: () => void) {
   const saved = editor.getSelectionState()
-  const caret = editor.getCursorOffset()
   const scroll = window.scrollY
   const node = document.createElement('textarea')
   node.setAttribute('aria-label', 'Markdown')
@@ -53,6 +52,7 @@ export function enterSource(editor: Muya, markdown: string, publish: () => void)
   node.value = markdown
   // Textareas normalize all line endings. Keep the host copy until an edit.
   const initial = node.value
+  const caret = editor.getCursorOffset(initial)
   const anchor = offset(initial, caret?.anchor ?? null)
   const focus = offset(initial, caret?.focus ?? null)
   const style = () => {

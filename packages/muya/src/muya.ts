@@ -1246,9 +1246,10 @@ export class Muya {
 
     /**
      * Read the selection as source-mode line/ch positions without changing the
-     * document or undo history. Returns null when it cannot be located.
+     * document or undo history. Supply the original Markdown when the source
+     * view preserves its spacing. Returns null when it cannot be located.
      */
-    getCursorOffset(): IIndexCursor | null {
+    getCursorOffset(source?: string): IIndexCursor | null {
         const selection = this.editor.selection.getTextSelection();
         if (!selection)
             return null;
@@ -1264,7 +1265,7 @@ export class Muya {
         const sentinelMarkdown
             = this.editor.jsonState.getMarkdownFromState(sentinelState);
 
-        return locateSentinelOffsets(sentinelMarkdown);
+        return locateSentinelOffsets(sentinelMarkdown, source);
     }
 
     private _handleGithubAlertParagraph(block: Parent, label: string | undefined): boolean {

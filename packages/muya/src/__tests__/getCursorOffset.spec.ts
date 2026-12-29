@@ -132,6 +132,16 @@ describe('muya.getCursorOffset() (Phase G — G7)', () => {
         expect(cursor!.focus).toEqual({ line: 0, ch: 2 });
     });
 
+    it('projects a table selection onto the original cell spacing without touching the model', () => {
+        const original = '\n\n|列|名称|\n|-|-|\n|甲|河湾🌱|';
+        const muya = bootMuya(original);
+        const point = { line: 4, ch: 4 };
+        expect(muya.setCursorByOffset({ anchor: point, focus: point }, original)).toBe(true);
+        const before = muya.getMarkdown();
+        expect(muya.getCursorOffset(original)).toEqual({ anchor: point, focus: point });
+        expect(muya.getMarkdown()).toBe(before);
+    });
+
     it('returns null when there is no selection', () => {
         const muya = bootMuya('text\n');
         muya.setSelection(null);
