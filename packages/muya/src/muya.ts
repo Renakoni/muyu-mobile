@@ -132,6 +132,7 @@ const PARSE_AFFECTING_OPTIONS = new Set<keyof IMuyaOptions>([
     'footnote',
     'frontMatter',
     'trimUnnecessaryCodeBlockEmptyLines',
+    'disablePlantuml',
     'multilineBlockquote',
     'githubAlerts',
     'fancyLists',

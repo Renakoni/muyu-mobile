@@ -5,8 +5,11 @@ const DIAGRAM_TYPES = ['mermaid', 'plantuml', 'vega-lite', 'flowchart', 'sequenc
 /**
  * The diagram type a fence language renders as, or null for a code language.
  * @param lang the first word of the fence info string
+ * @param disablePlantuml hosts without a PlantUML service keep the original code fence
  */
-export function diagramTypeOfLang(lang: string): IDiagramMeta['type'] | null {
+export function diagramTypeOfLang(lang: string, disablePlantuml = false): IDiagramMeta['type'] | null {
+    if (disablePlantuml && lang === 'plantuml')
+        return null;
     return DIAGRAM_TYPES.find(type => type === lang) ?? null;
 }
 

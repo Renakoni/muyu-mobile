@@ -46,11 +46,12 @@ function newBlockStateForLang(
     matchedLang: string,
     isGfmMath: boolean,
     fenceChar: '`' | '~',
+    disablePlantuml?: boolean,
 ) {
     if (isGfmMath)
         return { name: 'math-block', meta: { mathStyle: 'gfm' }, text: '' };
 
-    const diagramType = diagramTypeOfLang(typedLang) ?? diagramTypeOfLang(matchedLang);
+    const diagramType = diagramTypeOfLang(typedLang, disablePlantuml) ?? diagramTypeOfLang(matchedLang, disablePlantuml);
     if (diagramType)
         return createDiagramState(diagramType);
 
@@ -208,6 +209,7 @@ export class CodeBlockLanguageSelector extends BaseScrollFloat {
                 name,
                 isGfmMath,
                 fenceChar,
+                muya.options.disablePlantuml,
             );
 
             const newBlock = ScrollPage.loadBlock(state.name).create(

@@ -70,6 +70,28 @@ test('host inserts retain encoded references and reject stale selections and uns
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '正文\n' })
 })
 
+test('offline PlantUML is searchable source and local diagrams still render', async ({ page }) => {
+  const code = '@startuml\n小满 -> 芒种: 插秧\n@enduml'
+  const markdown = '开头\n\n~~~~plantuml 田间\n' + code + '\n~~~~\n\n~~~mermaid\ngraph LR\nA --> B\n~~~\n'
+  await page.goto(origin + '/index.html')
+  const host = await connect(page)
+  // CSP can stop an image before it reaches the host's resource loader.
+  const blocked = await page.evaluateHandle(() => {
+    const blocked: string[] = []
+    document.addEventListener('securitypolicyviolation', event => blocked.push(event.violatedDirective))
+    return blocked
+  })
+  await host.evaluate((h, markdown) => {
+    h.request('open', { markdown })
+    h.command('mode', { mode: 'read' })
+  }, markdown)
+  await expect(page.locator('.mu-diagram-preview svg')).toBeVisible()
+  expect(await host.evaluate(h => h.command('search', { query: '小满' }))).toMatchObject({ count: 1 })
+  await expect(page.locator('.mu-code-block code')).toHaveText(code)
+  expect(await blocked.jsonValue()).toEqual([])
+  expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown, revision: 0 })
+})
+
 test('invalid image bases fail closed and remote or private URLs never start loads', async ({ page }) => {
   await page.goto(origin + '/index.html')
   const host = await connect(page)

@@ -30,6 +30,8 @@ export interface IMuyaOptions {
     mermaidTheme: string;
     vegaTheme: string;
     plantumlServer: string;
+    /** Keep PlantUML as fenced code without sending the source to a renderer. */
+    disablePlantuml?: boolean;
     sequenceTheme: 'hand' | 'simple';
     hideQuickInsertHint: boolean;
     hideLinkPopup: boolean;
