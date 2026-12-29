@@ -78,7 +78,9 @@ class Clipboard {
         };
 
         const copyCutHandler = (event: Event) => {
-            if (!ownsEvent() || !isClipboardEvent(event))
+            // Tapping the code button in a reader needs neither focus nor a selection.
+            const copyCode = event.type === 'copy' && this.copyType === CopyType.COPY_CODE_CONTENT;
+            if ((!copyCode && !ownsEvent()) || !isClipboardEvent(event))
                 return;
             event.preventDefault();
             event.stopPropagation();
@@ -274,11 +276,19 @@ class Clipboard {
         return '';
     }
 
-    copy(type: CopyType, info: string) {
+    copy(type: CopyType, info: string): boolean {
         this.copyType = type;
         this.copyInfo = info;
-        document.execCommand('copy');
-        this.copyType = CopyType.NORMAL;
+        try {
+            return document.execCommand('copy');
+        }
+        catch {
+            return false;
+        }
+        finally {
+            this.copyType = CopyType.NORMAL;
+            this.copyInfo = '';
+        }
     }
 }
 

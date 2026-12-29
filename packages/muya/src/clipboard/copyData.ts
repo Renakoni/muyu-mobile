@@ -415,7 +415,7 @@ export function writeClipboardData(
         return;
 
     const selectedImage = clipboard.muya.editor?.selection?.image;
-    if (selectedImage) {
+    if (selectedImage && clipboard.copyType !== CopyType.COPY_CODE_CONTENT) {
         const { raw } = selectedImage.imageInfo.token;
         const data = clipboard.copyType === CopyType.NORMAL ? imageClipboardData(clipboard) : null;
         if (raw.length > 0) {

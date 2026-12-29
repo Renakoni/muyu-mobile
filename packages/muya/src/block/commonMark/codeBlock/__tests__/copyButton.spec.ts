@@ -33,7 +33,7 @@ const THREE_LINE_FENCE = '```js\nconst a = 1\nconst b = 2\nconst c = 3\n```\n';
 describe('code-block copy button', () => {
     it('invokes editor.clipboard.copy(COPY_CODE_CONTENT, codeText) on click', () => {
         const muya = bootMuya(THREE_LINE_FENCE);
-        const copySpy = vi.spyOn(muya.editor.clipboard, 'copy').mockImplementation(() => {});
+        const copySpy = vi.spyOn(muya.editor.clipboard, 'copy').mockReturnValue(true);
 
         const button = muya.domNode.querySelector<HTMLElement>('.mu-code-copy');
         expect(button).not.toBeNull();
@@ -45,11 +45,15 @@ describe('code-block copy button', () => {
             CopyType.COPY_CODE_CONTENT,
             'const a = 1\nconst b = 2\nconst c = 3',
         );
+
+        muya.domNode.remove();
+        button!.click();
+        expect(copySpy).toHaveBeenCalledTimes(1);
     });
 
     it('copies the raw text verbatim for a single-line block', () => {
         const muya = bootMuya('```js\nsolo line\n```\n');
-        const copySpy = vi.spyOn(muya.editor.clipboard, 'copy').mockImplementation(() => {});
+        const copySpy = vi.spyOn(muya.editor.clipboard, 'copy').mockReturnValue(true);
 
         const button = muya.domNode.querySelector<HTMLElement>('.mu-code-copy')!;
         button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
