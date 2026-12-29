@@ -754,13 +754,24 @@ export class Muya {
      */
     blur(isRemoveAllRange = false, unSelect = false) {
         this._cancelReadingLink();
+        const native = document.getSelection();
+        const anchor = native?.anchorNode;
+        const focus = native?.focusNode;
+        const retain = !isRemoveAllRange && anchor && focus && this.domNode.contains(anchor) && this.domNode.contains(focus);
         if (isRemoveAllRange)
-            document.getSelection()?.removeAllRanges();
+            native?.removeAllRanges();
+        else if (retain)
+            this.editor.selection.getSelectionState();
 
         if (unSelect)
             this.editor.selection.clearImage();
 
         this.editor.activeContentBlock = null;
+        // Hiding syntax can replace the nodes holding a selection. Discard
+        // the resulting native caret at offset zero, keeping the saved range
+        // for the next find, toolbar command or focus.
+        if (retain && (!this.domNode.contains(anchor) || !this.domNode.contains(focus)))
+            native?.removeAllRanges();
         this.ui.hideAllFloatTools();
         this.domNode.blur();
     }

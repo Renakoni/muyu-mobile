@@ -28,6 +28,28 @@ test('native search wraps and restores a blurred selection without changing the 
   expect(await host.evaluate(h => h.request('snapshot'))).toMatchObject({ markdown: '新\n' })
 })
 
+test('native find advances through formatted matches after blur and replaces the chosen occurrence', async ({ page }) => {
+  const original = '第一处 **春天**\n\n> 第二处 **春天**\n\n第三处 春天\n'
+  const host = await open(page, original)
+  const results = await host.evaluate(async h => {
+    h.command('blur')
+    const first = h.command('search', { query: '春天' })
+    await new Promise(resolve => requestAnimationFrame(resolve))
+    const next = h.command('find', { direction: 'next' })
+    const active = h.command('state')
+    h.command('replace', { replacement: '初夏' })
+    h.command('search', { query: '' })
+    const replaced = h.request('snapshot')
+    h.command('undo')
+    return { first, next, active, replaced, undone: h.request('snapshot') }
+  })
+  expect(results.first).toMatchObject({ count: 3, index: 0 })
+  expect(results.next).toMatchObject({ count: 3, index: 1 })
+  expect(results.active).toMatchObject({ focused: false, selection: 'text' })
+  expect(results.replaced).toMatchObject({ markdown: original.replace('第二处 **春天**', '第二处 **初夏**') })
+  expect(results.undone).toMatchObject({ markdown: original })
+})
+
 test('replace all is a single literal edit across blocks and read mode cannot replace', async ({ page }) => {
   const original = '🌱春芽 春芽\n\n> 春芽\n'
   const host = await open(page, original)
