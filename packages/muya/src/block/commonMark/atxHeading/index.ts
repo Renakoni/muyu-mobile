@@ -3,7 +3,7 @@ import type { IAtxHeadingState } from '../../../state/types';
 import type Content from '../../base/content';
 import type { TBlockPath } from '../../types';
 import { CLASS_NAMES } from '../../../config';
-import { mixins } from '../../../utils';
+import { getUniqueId, mixins } from '../../../utils';
 import Parent from '../../base/parent';
 import { isHiddenByFold, refreshFoldVisibility } from '../../folding';
 import LeafQueryBlock from '../../mixins/leafQueryBlock';
@@ -50,6 +50,19 @@ class AtxHeading extends Parent {
         this.classList = ['mu-atx-heading'];
         this.createDomNode();
         this._foldToggle = HeadingFoldToggle.create(muya);
+    }
+
+    override refreshChildPresentation(foldChanged = false) {
+        super.refreshChildPresentation(foldChanged);
+        // Keep the fold button's changing label out of the heading name.
+        const title = this.children.head?.domNode;
+        if (title) {
+            title.id ||= getUniqueId();
+            this.domNode!.setAttribute('aria-labelledby', title.id);
+        }
+        else {
+            this.domNode!.removeAttribute('aria-labelledby');
+        }
     }
 
     get folded() {
