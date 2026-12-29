@@ -92,7 +92,7 @@ export function lexBlock(
     const parsed = lexer.blockTokens(src);
     if (src.includes('\t'))
         restoreCodeTabs(parsed, src);
-    tokens.push(...parsed);
+    tokens = tokens.concat(parsed);
     tokens = compatibleTaskList(tokens as Token[]);
     if (options.githubAlerts)
         normalizeGithubAlertTokens(tokens as Token[], lexer);

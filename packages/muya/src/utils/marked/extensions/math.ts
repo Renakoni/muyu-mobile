@@ -1,5 +1,6 @@
 import type { Token } from 'marked';
 import katex from 'katex';
+import { paragraphPrefix } from './paragraphPrefix';
 import 'katex/dist/contrib/mhchem.mjs';
 
 // Each inline math tokenizer must emit its registered extension name; shared types shadow other extensions.
@@ -312,7 +313,7 @@ function blockKatex(renderer: (token: IMathToken) => string) {
         name: 'multiplemath',
         level: 'block' as const,
         start(src: string) {
-            return src.indexOf('\n$');
+            return paragraphPrefix(src).indexOf('\n$');
         },
         tokenizer(src: string) {
             const match = src.match(blockRule);

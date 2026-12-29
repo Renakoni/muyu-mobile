@@ -63,7 +63,15 @@ export class LinkedList<T extends ILinkedNode> {
     }
 
     offset(node: T) {
-        return [...this.iterator()].indexOf(node);
+        if (node === this.tail)
+            return this.length - 1;
+        let index = 0;
+        for (const item of this.iterator()) {
+            if (node === item)
+                return index;
+            index++;
+        }
+        return -1;
     }
 
     remove(node: T) {
@@ -85,10 +93,15 @@ export class LinkedList<T extends ILinkedNode> {
     }
 
     find(index: number) {
-        if (index < 0 || index >= this.length)
+        if (!Number.isInteger(index) || index < 0 || index >= this.length)
             return null;
 
-        return [...this.iterator()][index];
+        const reverse = index > this.length / 2;
+        let current = reverse ? this.tail : this.head;
+        const distance = reverse ? this.length - 1 - index : index;
+        for (let i = 0; i < distance && current; i++)
+            current = (reverse ? current.prev : current.next) as Nullable<T>;
+        return current;
     }
 
     forEach(callback: (cur: T, i: number) => void) {
@@ -108,9 +121,7 @@ export class LinkedList<T extends ILinkedNode> {
     }
 
     map<M>(callback: (cur: T, i: number) => M): M[] {
-        return this.reduce((acc: M[], node: T, i: number) => {
-            return [...acc, callback(node, i)];
-        }, []);
+        return [...this.iterator()].map(callback);
     }
 
     reduce<M>(callback: (memo: M, cur: T, i: number) => M, memo: M): M {
