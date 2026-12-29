@@ -184,9 +184,11 @@ export interface IFrontmatterState {
     text: string;
 }
 
-export interface IDiagramMeta {
+export interface IDiagramMeta extends Pick<ICodeBlockState['meta'], 'fenceChar' | 'fenceLength'> {
     lang: string; // 'yaml' | 'json';
     type: 'mermaid' | 'plantuml' | 'vega-lite' | 'flowchart' | 'sequence';
+    // The full fence info when it differs from the diagram type. lang is the source grammar.
+    info?: string;
 }
 
 export interface IDiagramState {

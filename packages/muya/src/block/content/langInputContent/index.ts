@@ -4,8 +4,7 @@ import type { IRenderCursor } from '../../../selection/types';
 import type { ICodeBlockState } from '../../../state/types';
 import type CodeBlock from '../../commonMark/codeBlock';
 import { CLASS_NAMES } from '../../../config';
-import { firstWordOfInfo } from '../../../utils';
-import { createDiagramState, diagramTypeOfLang } from '../../../utils/diagram/fence';
+import { createFencedBlockState } from '../../../utils/diagram/fence';
 import Content from '../../base/content';
 import { ScrollPage } from '../../scrollPage';
 import { escapeLangInputInnerHtml } from './escape';
@@ -80,16 +79,13 @@ class LangInputContent extends Content {
         if (!codeBlock?.outMostBlock)
             return;
 
-        const type = diagramTypeOfLang(firstWordOfInfo(codeBlock.lang), this.muya.options.disablePlantuml);
-        if (!type)
+        const code = codeBlock.lastContentInDescendant()!;
+        const state = createFencedBlockState(codeBlock.lang, code.text, codeBlock.meta, this.muya.options.disablePlantuml);
+        if (state.name !== 'diagram')
             return;
 
-        const code = codeBlock.lastContentInDescendant()!;
         const caretInCode = this.muya.editor.activeContentBlock === code;
-        const diagramBlock = ScrollPage.loadBlock('diagram').create(
-            this.muya,
-            createDiagramState(type, code.text),
-        );
+        const diagramBlock = ScrollPage.loadBlock('diagram').create(this.muya, state);
         codeBlock.replaceWith(diagramBlock);
 
         if (caretInCode)

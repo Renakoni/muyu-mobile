@@ -5,7 +5,7 @@ import type { Muya } from '../../index';
 import { ScrollPage } from '../../block/scrollPage';
 import { SelectionType } from '../../selection/types';
 import { firstWordOfInfo, parseFenceLine } from '../../utils';
-import { createDiagramState, diagramTypeOfLang } from '../../utils/diagram/fence';
+import { createFencedBlockState, diagramTypeOfLang } from '../../utils/diagram/fence';
 import { search } from '../../utils/prism';
 
 import { h, patch } from '../../utils/snabbdom';
@@ -24,46 +24,22 @@ const defaultOptions = {
     showArrow: false,
 };
 
-// The opening fence of the paragraph the user is typing into: its character
-// and the language typed after it (empty for a bare fence or a non-fence
-// paragraph). The selector's fuzzy search may resolve a non-code language
-// (e.g. `vega-lite`) to an unrelated Prism language, so the diagram check
-// tries this raw text before the picked item.
-function typedFence(text: string): { lang: string; fenceChar: '`' | '~' } {
-    const fence = parseFenceLine(text);
-    if (!fence)
-        return { lang: '', fenceChar: '`' };
-    return { lang: firstWordOfInfo(fence.info), fenceChar: fence.fenceChar };
-}
-
-// Build the state for the block a ```lang fence becomes. A diagram language,
-// typed in full or picked from a partial query (`mer` → mermaid, #5060),
-// becomes a diagram block, mirroring markdownToState's file-load path; gfm
-// math becomes a math-block; everything else a fenced code block highlighted
-// with the selector's matched language.
+// Keep a fully typed diagram name even if fuzzy search matched an unrelated
+// grammar. A completion only replaces the first word, never the attributes.
 function newBlockStateForLang(
-    typedLang: string,
+    text: string,
     matchedLang: string,
     isGfmMath: boolean,
-    fenceChar: '`' | '~',
     disablePlantuml?: boolean,
 ) {
     if (isGfmMath)
         return { name: 'math-block', meta: { mathStyle: 'gfm' }, text: '' };
 
-    const diagramType = diagramTypeOfLang(typedLang, disablePlantuml) ?? diagramTypeOfLang(matchedLang, disablePlantuml);
-    if (diagramType)
-        return createDiagramState(diagramType);
-
-    return {
-        name: 'code-block',
-        meta: {
-            lang: matchedLang,
-            type: 'fenced',
-            fenceChar,
-        },
-        text: '',
-    };
+    const fence = parseFenceLine(text);
+    const info = fence?.info.trim() ?? '';
+    const typedLang = firstWordOfInfo(info);
+    const lang = diagramTypeOfLang(typedLang) ?? matchedLang;
+    return createFencedBlockState(lang + info.slice(typedLang.length), '', fence, disablePlantuml);
 }
 
 export class CodeBlockLanguageSelector extends BaseScrollFloat {
@@ -90,7 +66,7 @@ export class CodeBlockLanguageSelector extends BaseScrollFloat {
             const { text, domNode } = block;
             let lang = '';
             if (block.blockName === 'paragraph.content')
-                lang = typedFence(text).lang;
+                lang = firstWordOfInfo(parseFenceLine(text)?.info ?? '');
             else if (block.blockName === 'language-input')
                 lang = text;
 
@@ -203,12 +179,10 @@ export class CodeBlockLanguageSelector extends BaseScrollFloat {
         if (isParagraphContent(block)) {
             const isGfmMath
                 = muya.options.texMathGfm && name === 'math';
-            const { lang: typedLang, fenceChar } = typedFence(block.text);
             const state = newBlockStateForLang(
-                typedLang,
+                block.text,
                 name,
                 isGfmMath,
-                fenceChar,
                 muya.options.disablePlantuml,
             );
 

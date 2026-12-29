@@ -493,21 +493,12 @@ export default class ExportMarkdown {
         return result.join('');
     }
 
-    private _serializeDiagramBlock(state: IDiagramState, indent: string) {
-        const result = [];
-        const {
+    private _serializeDiagramBlock({ text, meta }: IDiagramState, indent: string) {
+        return this._serializeCodeBlock({
+            name: 'code-block',
             text,
-            meta: { type },
-        } = state;
-        const lines = text.split('\n');
-        result.push(`${indent}\`\`\`${type}\n`);
-
-        for (const line of lines)
-            result.push(`${indent}${line}\n`);
-
-        result.push(`${indent}\`\`\`\n`);
-
-        return result.join('');
+            meta: { ...meta, type: 'fenced', lang: meta.info ?? meta.type },
+        }, indent);
     }
 
     private _serializeBlockquote(state: IBlockQuoteState, indent: string) {

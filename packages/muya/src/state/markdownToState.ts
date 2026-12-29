@@ -10,8 +10,8 @@ import type {
     ITaskListState,
     TState,
 } from './types';
-import { firstWordOfInfo, parseFenceLine } from '../utils';
-import { createDiagramState, diagramTypeOfLang } from '../utils/diagram/fence';
+import { parseFenceLine } from '../utils';
+import { createFencedBlockState } from '../utils/diagram/fence';
 import { toListDelimiter } from '../utils/listMarker';
 import logger from '../utils/logger';
 import { lexBlock } from '../utils/marked';
@@ -468,12 +468,6 @@ export class MarkdownToState {
         trimUnnecessaryCodeBlockEmptyLines: boolean,
     ): TState {
         const { codeBlockStyle, text, lang: info = '', raw = '' } = token;
-        // Read the opening fence itself so its character (` or ~) and
-        // run length both survive the round trip (CommonMark §4.5).
-        const fence = parseFenceLine(raw);
-        const { fenceLength, fenceChar } = fence ?? {};
-        // Preserve info-string attributes; diagram detection uses only the first word.
-        const lang = firstWordOfInfo(info);
 
         // The Markdown serializer supplies the final line break for each code block.
         let value = text.replace(/\n$/, '');
@@ -485,20 +479,14 @@ export class MarkdownToState {
             value = value.replace(/\n+$/, '').replace(/^\n+/, '');
         }
 
-        const diagramType = diagramTypeOfLang(lang, this._options.disablePlantuml);
-        if (diagramType)
-            return createDiagramState(diagramType, value);
-
         // walkTokens adds 'fenced', which marked's declared codeBlockStyle type omits.
         const isFenced = (codeBlockStyle as 'indented' | 'fenced' | undefined) === 'fenced';
+        if (isFenced)
+            return createFencedBlockState(info, value, parseFenceLine(raw), this._options.disablePlantuml);
+
         return {
             name: 'code-block' as const,
-            meta: {
-                type: isFenced ? 'fenced' : 'indented',
-                lang: info,
-                ...(isFenced && fenceLength && fenceLength > 3 ? { fenceLength } : {}),
-                ...(isFenced ? { fenceChar: fenceChar ?? '`' } : {}),
-            },
+            meta: { type: 'indented', lang: info },
             text: value,
         };
     }

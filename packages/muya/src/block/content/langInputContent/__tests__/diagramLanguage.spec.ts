@@ -81,13 +81,14 @@ describe('leaving the language input with a diagram language', () => {
     });
 
     it('keys off the first word of the info string, like loading the fence', async () => {
-        const muya = bootMuya('```\ngraph TD\n```\n');
+        const muya = bootMuya('~~~~\ngraph TD\n~~~~\n');
         typeLanguage(muya, 'mermaid title=x');
 
         block(muya, 0).lastContentInDescendant()!.setCursor(0, 0, true);
         await settle();
 
         expect(muya.getState()[0]).toMatchObject({ name: 'diagram', meta: { type: 'mermaid' } });
+        expect(muya.getMarkdown()).toBe('~~~~mermaid title=x\ngraph TD\n~~~~\n');
     });
 
     it('moves the caret into the diagram code when it went into the code block', async () => {

@@ -29,6 +29,22 @@ function toMarkdown(states: IStateLike[]): string {
 }
 
 describe('diagram blocks — flowchart & sequence parity', () => {
+    it('keeps the diagram fence and full info when the body contains a shorter fence', () => {
+        const md = '~~~~mermaid title="春 `x`"\ngraph LR\n```\nA --> B\n~~~~\n';
+        const states = generate(md);
+        expect(states[0].name).toBe('diagram');
+        const out = toMarkdown(states);
+        expect(out).toBe(md);
+        expect(generate(out)).toEqual(states);
+    });
+
+    it('lengthens a diagram fence when an edit adds a matching fence to the body', () => {
+        const states = generate('```sequence\nA->B: 春\n```\n');
+        states[0].text += '\n```\nB->A: 夏';
+        const out = toMarkdown(states);
+        expect(generate(out).map(state => state.text)).toEqual([states[0].text]);
+    });
+
     it('parses a ```flowchart``` fence as a diagram block of type flowchart', () => {
         const md = `\`\`\`flowchart
 st=>start: Start
